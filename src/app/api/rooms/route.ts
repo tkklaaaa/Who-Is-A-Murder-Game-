@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { createRoom } from "@/lib/store";
 import { GAME_DIFFICULTIES, GAME_TONES } from "@/lib/types";
 
@@ -21,6 +22,15 @@ function generateRoomCode(): string {
 
 export async function POST(request: Request) {
   try {
+    const ip = getClientIp(request);
+    const rate = checkRateLimit(`create_room:${ip}`, 10, 60_000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: `สร้างห้องถี่เกินไป กรุณารอ ${rate.retryAfterSec} วินาที` },
+        { status: 429 }
+      );
+    }
+
     const body = await request.json();
     const parsed = CreateRoomSchema.parse(body);
 

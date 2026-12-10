@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { createPlayer, getRoomByCode, listPlayersByRoomId } from "@/lib/store";
 
 const JoinSchema = z.object({
@@ -13,6 +14,15 @@ export async function POST(
   context: { params: Promise<{ code: string }> }
 ) {
   try {
+    const ip = getClientIp(request);
+    const rate = checkRateLimit(`join_room:${ip}`, 30, 60_000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: `ส่งคำขอถี่เกินไป กรุณารอ ${rate.retryAfterSec} วินาที` },
+        { status: 429 }
+      );
+    }
+
     const { code } = await context.params;
     const room = await getRoomByCode(code);
     if (!room) {
