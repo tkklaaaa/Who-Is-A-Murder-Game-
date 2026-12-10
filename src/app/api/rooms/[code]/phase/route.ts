@@ -1,0 +1,120 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import {
+  getRoomByCode,
+  listPlayersByRoomId,
+  updatePlayerById,
+  updateRoomByCode,
+} from "@/lib/store";
+import { GAME_STATUSES } from "@/lib/types";
+
+const PhaseSchema = z.object({
+  status: z.enum(GAME_STATUSES),
+});
+
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ code: string }> }
+) {
+  try {
+    const { code } = await context.params;
+    const hostToken = request.headers.get("x-host-token");
+
+    const room = await getRoomByCode(code);
+    if (!room) {
+      return NextResponse.json({ error: "ไม่พบห้องนี้" }, { status: 404 });
+    }
+    if (!hostToken || hostToken !== room.host_token) {
+      return NextResponse.json({ error: "เฉพาะ Host เท่านั้น" }, { status: 403 });
+    }
+
+    const body = await request.json();
+    const { status } = PhaseSchema.parse(body);
+
+    if (status === "LOBBY") {
+      // Reset room for play again while keeping joined players
+      const players = await listPlayersByRoomId(room.id);
+      await Promise.all(
+        players.map((p) =>
+          updatePlayerById(p.id, {
+            is_murderer: false,
+            private_clue: null,
+            murderer_alibi: null,
+            voted_for_id: null,
+            notes: "",
+          })
+        )
+      );
+      await updateRoomByCode(code, {
+        status: "LOBBY",
+        phase_started_at: null,
+        phase_ends_at: null,
+        game_ends_at: null,
+        public_case: null,
+        solution: null,
+      });
+    } else if (status === "REVEAL" && room.status !== "REVEAL") {
+      const players = await listPlayersByRoomId(room.id);
+      const voteCounts: Record<string, number> = {};
+      for (const p of players) {
+        voteCounts[p.id] = 0;
+      }
+      for (const p of players) {
+        if (p.voted_for_id && voteCounts[p.voted_for_id] !== undefined) {
+          voteCounts[p.voted_for_id] += 1;
+        }
+      }
+
+      const maxVotes = Math.max(0, ...Object.values(voteCounts));
+      const topVotedPlayers =
+        maxVotes > 0 ? players.filter((p) => voteCounts[p.id] === maxVotes) : [];
+      const murderer = players.find((p) => p.is_murderer);
+      const murdererCaught = Boolean(
+        murderer && maxVotes > 0 && topVotedPlayers.some((p) => p.id === murderer.id)
+      );
+
+      await Promise.all(
+        players.map((p) => {
+          let delta = 0;
+          if (murdererCaught) {
+            if (!p.is_murderer && p.voted_for_id === murderer?.id) {
+              delta = 1;
+            }
+          } else if (p.is_murderer) {
+            delta = 2;
+          }
+          if (delta === 0) return Promise.resolve(p);
+          return updatePlayerById(p.id, { score: (p.score ?? 0) + delta });
+        })
+      );
+
+      const updatedSolution = room.solution
+        ? {
+            ...room.solution,
+            vote_result: {
+              murderer_caught: murdererCaught,
+              max_votes: maxVotes,
+              top_voted_names: topVotedPlayers.map((p) => p.name),
+              vote_counts: voteCounts,
+            },
+          }
+        : null;
+
+      await updateRoomByCode(code, {
+        status: "REVEAL",
+        phase_started_at: new Date().toISOString(),
+        solution: updatedSolution,
+      });
+    } else {
+      await updateRoomByCode(code, {
+        status,
+        phase_started_at: new Date().toISOString(),
+      });
+    }
+
+    return NextResponse.json({ ok: true, status });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to update phase";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+}

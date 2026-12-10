@@ -1,0 +1,62 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { createPlayer, getRoomByCode, listPlayersByRoomId } from "@/lib/store";
+
+const JoinSchema = z.object({
+  name: z.string().trim().min(1).max(30),
+  role: z.string().trim().min(1).max(50),
+  item: z.string().trim().min(1).max(50),
+});
+
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ code: string }> }
+) {
+  try {
+    const { code } = await context.params;
+    const room = await getRoomByCode(code);
+    if (!room) {
+      return NextResponse.json({ error: "ไม่พบห้องนี้" }, { status: 404 });
+    }
+    if (room.status !== "LOBBY") {
+      return NextResponse.json(
+        { error: "เกมเริ่มไปแล้ว ไม่สามารถเข้าร่วมกลางคันได้" },
+        { status: 400 }
+      );
+    }
+
+    const body = await request.json();
+    const parsed = JoinSchema.parse(body);
+
+    const existing = await listPlayersByRoomId(room.id);
+    if (existing.some((p) => p.name.toLowerCase() === parsed.name.toLowerCase())) {
+      return NextResponse.json(
+        { error: "มีคนใช้ชื่อนี้ในห้องแล้ว กรุณาใช้ชื่ออื่น" },
+        { status: 400 }
+      );
+    }
+
+    const player_token = crypto.randomUUID();
+    const player = await createPlayer({
+      room_id: room.id,
+      player_token,
+      name: parsed.name,
+      role: parsed.role,
+      item: parsed.item,
+      is_murderer: false,
+      private_clue: null,
+      murderer_alibi: null,
+      notes: "",
+      voted_for_id: null,
+      score: 0,
+    });
+
+    return NextResponse.json({
+      player_id: player.id,
+      player_token: player.player_token,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to join room";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+}

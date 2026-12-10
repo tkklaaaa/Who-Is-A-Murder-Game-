@@ -1,0 +1,164 @@
+import { z } from "zod";
+
+export const GAME_STATUSES = [
+  "LOBBY",
+  "GENERATING",
+  "BRIEFING",
+  "INVESTIGATION_1",
+  "PRIVATE_CLUES",
+  "INVESTIGATION_2",
+  "FINAL_CLUE",
+  "VOTING",
+  "REVEAL",
+] as const;
+
+export type GameStatus = (typeof GAME_STATUSES)[number];
+
+export const GAME_TONES = ["serious", "chaotic_funny", "horror"] as const;
+export type GameTone = (typeof GAME_TONES)[number];
+
+export const GAME_DIFFICULTIES = ["easy", "medium", "hard"] as const;
+export type GameDifficulty = (typeof GAME_DIFFICULTIES)[number];
+
+export const GAME_LANGUAGES = ["th", "en", "zh"] as const;
+export type GameLanguage = (typeof GAME_LANGUAGES)[number];
+
+export const GeneratedCaseSchema = z.object({
+  ground_truth: z.object({
+    murderer_name: z.string(),
+    motive_or_accident: z.string(),
+    how_it_happened: z.string(),
+    murderer_suggested_alibi: z.string(),
+    how_clues_connect: z.string(),
+  }),
+  victim: z.object({
+    name: z.string(),
+    description: z.string(),
+    time_of_death: z.string(),
+    discovery_time: z.string(),
+    body_condition: z.string(),
+  }),
+  timeline: z.array(
+    z.object({
+      day_label: z.string(),
+      time: z.string(),
+      event: z.string(),
+    })
+  ),
+  private_clues: z.array(
+    z.object({
+      player_name: z.string(),
+      clue: z.string(),
+      is_misleading: z.boolean(),
+    })
+  ),
+  global_clues: z.array(
+    z.object({
+      title: z.string(),
+      detail: stringSchema(),
+    })
+  ),
+});
+
+function stringSchema() {
+  return z.string();
+}
+
+export type GeneratedCase = z.infer<typeof GeneratedCaseSchema>;
+
+export interface PublicCaseData {
+  victim: GeneratedCase["victim"];
+  timeline: GeneratedCase["timeline"];
+  global_clues: GeneratedCase["global_clues"];
+}
+
+export interface VoteResultSummary {
+  murderer_caught: boolean;
+  max_votes: number;
+  top_voted_names: string[];
+  vote_counts: Record<string, number>;
+}
+
+export interface SolutionData {
+  ground_truth: GeneratedCase["ground_truth"];
+  private_clues: GeneratedCase["private_clues"];
+  vote_result?: VoteResultSummary;
+}
+
+export interface RoomRecord {
+  id: string;
+  code: string;
+  host_token: string;
+  location: string;
+  tone: GameTone;
+  difficulty: GameDifficulty;
+  duration_minutes: number;
+  status: GameStatus;
+  phase_started_at: string | null;
+  phase_ends_at: string | null;
+  game_ends_at: string | null;
+  public_case: PublicCaseData | null;
+  solution: SolutionData | null;
+  created_at: string;
+}
+
+export interface PlayerRecord {
+  id: string;
+  room_id: string;
+  player_token: string;
+  name: string;
+  role: string;
+  item: string;
+  is_murderer: boolean;
+  private_clue: string | null;
+  murderer_alibi: string | null;
+  notes: string;
+  voted_for_id: string | null;
+  score: number;
+  created_at: string;
+}
+
+export interface PublicPlayerView {
+  id: string;
+  name: string;
+  role: string;
+  item: string;
+  has_voted: boolean;
+  score: number;
+  // Only populated when status === 'REVEAL'
+  is_murderer?: boolean;
+  voted_for_id?: string | null;
+  private_clue?: string | null;
+}
+
+export interface PublicRoomView {
+  code: string;
+  location: string;
+  tone: GameTone;
+  difficulty: GameDifficulty;
+  duration_minutes: number;
+  status: GameStatus;
+  phase_started_at: string | null;
+  phase_ends_at: string | null;
+  game_ends_at: string | null;
+  players: PublicPlayerView[];
+  victim: PublicCaseData["victim"] | null;
+  timeline: PublicCaseData["timeline"];
+  global_clues: PublicCaseData["global_clues"];
+  solution: SolutionData | null;
+  storage_mode: "supabase" | "memory";
+  lan_ip?: string | null;
+}
+
+export interface PlayerPrivateView {
+  id: string;
+  name: string;
+  role: string;
+  item: string;
+  is_murderer: boolean;
+  private_clue: string | null;
+  murderer_alibi: string | null;
+  notes: string;
+  voted_for_id: string | null;
+  score: number;
+}

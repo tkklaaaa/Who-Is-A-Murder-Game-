@@ -1,0 +1,658 @@
+import {
+  buildBodyConditionPool,
+  buildGlobalCluePool,
+  buildHowCluesConnectPool,
+  buildHowItHappenedPool,
+  buildMurdererAlibiPool,
+  buildPrivateCluePool,
+} from "./fallback-clues";
+import { buildChineseFallbackCase, buildEnglishFallbackCase } from "./fallback-i18n";
+import {
+  GameDifficulty,
+  GameLanguage,
+  GeneratedCase,
+  GeneratedCaseSchema,
+  GameTone,
+  PlayerRecord,
+} from "./types";
+
+const TONE_INSTRUCTIONS: Record<GameTone, string> = {
+  serious: "สืบสวนสอบสวนจริงจัง มีเงื่อนงำซับซ้อน สมเหตุสมผล มีแรงจูงใจชัดเจน",
+  chaotic_funny:
+    "ตลก ปั่น กาว มีเหตุการณ์วายป่วงหรืออุบัติเหตุสุดฮาแบบคาดไม่ถึง แต่ยังเชื่อมโยงกับอาชีพและของติดตัวของทุกคนได้",
+  horror: "ลึกลับ กดดัน บรรยากาศชวนขนลุก เต็มไปด้วยความหวาดระแวง",
+};
+
+const DIFFICULTY_INSTRUCTIONS: Record<GameDifficulty, string> = {
+  easy: "ระดับง่าย (Party Chill): เล่าเรื่องกระชับ 6-8 เหตุการณ์ คำใบ้ค่อนข้างชัด เหมาะเล่นเร็วๆ เฮฮา มีตัวหลอกแค่ 1 ข้อ",
+  medium:
+    "ระดับกลาง (Conan Standard): เล่าเรื่องเหมือนคดีในอนิเมะโคนัน 9-12 เหตุการณ์ มีความสัมพันธ์และปมขัดแย้งชัดเจน หลายคนไม่มี Alibi พร้อมคำใบ้ปั่น/หลอก 2-3 ข้อ",
+  hard: "ระดับยาก (Master Detective / หนังสั้นสืบสวน): เล่าเรื่องละเอียดมีมิติเหมือนหนังสั้น 12-15 เหตุการณ์ มีการจัดฉากเวลาตายหรืออำพรางหลักฐาน มีรหัสลับ/คำใบ้เชิงสัญลักษณ์ และคำใบ้ปั่นหลอกหลายชั้นที่ต้องนำข้อมูลของทุกคนมาต่อจิ๊กซอว์ถึงจะรู้ความจริง",
+};
+
+const GEMINI_RESPONSE_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    ground_truth: {
+      type: "OBJECT",
+      properties: {
+        murderer_name: { type: "STRING" },
+        motive_or_accident: { type: "STRING" },
+        how_it_happened: { type: "STRING" },
+        murderer_suggested_alibi: { type: "STRING" },
+        how_clues_connect: { type: "STRING" },
+      },
+      required: [
+        "murderer_name",
+        "motive_or_accident",
+        "how_it_happened",
+        "murderer_suggested_alibi",
+        "how_clues_connect",
+      ],
+    },
+    victim: {
+      type: "OBJECT",
+      properties: {
+        name: { type: "STRING" },
+        description: { type: "STRING" },
+        time_of_death: { type: "STRING" },
+        discovery_time: { type: "STRING" },
+        body_condition: { type: "STRING" },
+      },
+      required: [
+        "name",
+        "description",
+        "time_of_death",
+        "discovery_time",
+        "body_condition",
+      ],
+    },
+    timeline: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          day_label: { type: "STRING" },
+          time: { type: "STRING" },
+          event: { type: "STRING" },
+        },
+        required: ["day_label", "time", "event"],
+      },
+    },
+    private_clues: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          player_name: { type: "STRING" },
+          clue: { type: "STRING" },
+          is_misleading: { type: "BOOLEAN" },
+        },
+        required: ["player_name", "clue", "is_misleading"],
+      },
+    },
+    global_clues: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          title: { type: "STRING" },
+          detail: { type: "STRING" },
+        },
+        required: ["title", "detail"],
+      },
+    },
+  },
+  required: ["ground_truth", "victim", "timeline", "private_clues", "global_clues"],
+};
+
+function shuffleArray<T>(arr: T[]): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function pickOne<T>(arr: T[]): T {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function buildPrompt(
+  location: string,
+  tone: GameTone,
+  difficulty: GameDifficulty,
+  players: PlayerRecord[],
+  murderer: PlayerRecord,
+  language: GameLanguage
+): string {
+  const langInstruction =
+    language === "en"
+      ? "English (write ALL story text, victim info, timeline, clues, and reveal in natural, vivid English)"
+      : language === "zh"
+      ? "Simplified Chinese / 简体中文 (write ALL story text, victim info, timeline, clues, and reveal in natural Simplified Chinese)"
+      : "ภาษาไทยที่เป็นธรรมชาติ อ่านสนุก เข้าใจง่าย";
+
+  const playersJson = JSON.stringify(
+    players.map((p) => ({
+      name: p.name,
+      role: p.role,
+      item: p.item,
+    })),
+    null,
+    2
+  );
+
+  return `คุณคือ Game Master นักแต่งนิยายสืบสวนสำหรับเกมปาร์ตี้ชื่อ "Who is a Murder?"
+
+ข้อมูลตั้งต้นของรอบนี้:
+- ภาษาที่ต้องใช้เขียนเนื้อเรื่องและคำใบ้ทั้งหมด: ${langInstruction}
+- สถานที่: ${location}
+- โทนเรื่อง: ${TONE_INSTRUCTIONS[tone]}
+- ระดับความยาก: ${DIFFICULTY_INSTRUCTIONS[difficulty]}
+- รายชื่อผู้เล่นทั้งหมด (ต้องนำชื่อ อาชีพ และของที่พกติดตัวของทุกคนไปใส่ใน Timeline อย่างสมเหตุสมผล):
+${playersJson}
+- ผู้ที่เป็นฆาตกรตัวจริงในรอบนี้คือ: ${murderer.name} (ห้ามเปลี่ยนตัวฆาตกร)
+
+กฎเหล็กในการแต่งเรื่อง:
+1. ผู้เสียชีวิตต้องเป็นตัวละครสมมุติ (NPC) เช่น "แอน" หรือชื่อที่เข้ากับสถานที่ ห้ามฆ่าผู้เล่นคนใดคนหนึ่งในรายชื่อ
+2. คิด ground_truth ให้จบและสมเหตุสมผลก่อนเป็นอันดับแรก (ฆ่าตอนไหน ด้วยอะไร ใครอยู่ที่ไหน และฆาตกรใช้อะไรกลบเกลื่อนหรือเกิดอุบัติเหตุยังไง)
+3. สร้าง timeline แบบละเอียด 8-12 เหตุการณ์ (แบ่งเป็น 2 วัน เช่น วันที่ 1 และ วันที่ 2 จนถึงเวลาพบศพ) โดยให้ผู้เล่นทุกคนมีกิจกรรมที่เชื่อมโยงกับ "อาชีพ" และ "ของที่พกติดตัว" และมีคนที่มีช่องโหว่เรื่องเวลา (Alibi) หลายคนเพื่อไม่ให้เดาง่ายเกินไป
+4. สร้าง private_clues ให้ผู้เล่นทุกคน คนละ 1 ข้อ (player_name ต้องตรงกับรายชื่อเป๊ะๆ) โดยทุกข้อต้อง **ไม่ซ้ำรูปแบบหรือเวลาเดียวกัน** และเป็นเบาะแสแบบ "เห็นไม่ครบ/ตีความได้หลายทาง" รวมถึงมี **คำใบ้ปั่นๆ (Red Herring) อย่างน้อย 2-3 ข้อ** ที่ชี้เป้าไปหา "ผู้บริสุทธิ์" — ห้ามให้ตัวละครเห็นตัวเอง และห้ามเฉลยตรงๆ
+5. สำหรับฆาตกร (${murderer.name}) ให้สร้าง murderer_suggested_alibi เป็นแนวทางการโกหกหรือแถที่เนียนที่สุดตาม Timeline
+6. สร้าง global_clues จำนวน 3 ชิ้น สำหรับเปิดเผยช่วงท้ายเกม **ห้าม**ระบุชื่อ อาชีพ หรือชื่อของติดตัวของฆาตกรตรงๆ เด็ดขาด ให้เป็นเบาะแสเชิงอ้อม 2 ชิ้น และ **เบาะแสปั่น/หลอก 1 ชิ้น** ที่โยงไปหาผู้บริสุทธิ์เพื่อให้วงเถียงกันและสับสนหนักขึ้น
+7. ใช้ภาษาไทยที่เป็นธรรมชาติ อ่านสนุก เข้าใจง่าย กระชับเหมาะกับการอ่านบนจอมือถือ`;
+}
+
+type LocationCategory = "nightlife" | "office" | "food" | "hospital" | "stay";
+
+function detectLocationCategory(location: string): LocationCategory {
+  const lower = location.toLowerCase();
+  if (/โรงพยาบาล|คลินิก|ห้องฉุกเฉิน|อนามัย|hospital|clinic/.test(lower)) {
+    return "hospital";
+  }
+  if (
+    /ผับ|บาร์|เลานจ์|คาราโอเกะ|ร้านเหล้า|pub|bar|club|lounge|nightclub/.test(lower)
+  ) {
+    return "nightlife";
+  }
+  if (/ออฟฟิศ|บริษัท|โรงเรียน|มหาลัย|โคเวิร์ค|office|school|cowork/.test(lower)) {
+    return "office";
+  }
+  if (/หมูกระทะ|คาเฟ่|ร้านอาหาร|ชาบู|cafe|restaurant|bbq/.test(lower)) {
+    return "food";
+  }
+  return "stay";
+}
+
+function buildFallbackCase(
+  location: string,
+  tone: GameTone,
+  difficulty: GameDifficulty,
+  players: PlayerRecord[],
+  murderer: PlayerRecord
+): GeneratedCase {
+  const category = detectLocationCategory(location);
+
+  const victimPools: Record<LocationCategory, Array<{ name: string; desc: string }>> = {
+    hospital: [
+      { name: "หมอเอก (ศัลยแพทย์มือหนึ่ง)", desc: `หมอชื่อดังใน${location}ที่เพิ่งรู้ความลับเรื่องการผ่าตัดผิดพลาดของใครบางคน` },
+      { name: "พยาบาลนก (หัวหน้าเวรดึก)", desc: `พยาบาลจอมเข้มงวดที่จดบันทึกความผิดปกติในห้องยาของ${location}ไว้ทุกคืน` },
+      { name: "ผอ.สมศักดิ์ (ผู้อำนวยการ)", desc: `ผู้บริหาร${location}ที่เพิ่งขู่จะสั่งสอบสวนและไล่คนทุจริตออกยกชุด` },
+      { name: "คุณแอน (คนไข้ห้อง VIP)", desc: `คนไข้ปริศนาที่กุมหลักฐานทางการเงินของคนใน${location}` },
+    ],
+    nightlife: [
+      { name: "ดีเจไนท์ (ดีเจประจำร้าน)", desc: `ดีเจสุดฮอตใน${location}ที่ชอบแอบอัดคลิปคนเมาไว้แบล็กเมล์` },
+      { name: "เจ๊มิ้น (เจ้าของผับ)", desc: `เจ้าของ${location}ที่เพิ่งขู่จะเช็กบิลหนี้ค้างจ่ายของทุกคนคืนนี้` },
+      { name: "พี่บิ๊ก (การ์ดหน้าประตู)", desc: `การ์ดตัวใหญ่ที่รู้ความลับของแขกวีไอพีใน${location}แทบทุกคน` },
+      { name: "บาร์เทนเดอร์เจ", desc: `คนชงเหล้ามือทองที่แอบได้ยินเรื่องฉาวหน้าเคาน์เตอร์บาร์` },
+      { name: "น้องแพรว (แขกโต๊ะ VIP)", desc: `สายปาร์ตี้ที่เพิ่งมีปากเสียงกับคนในกลุ่มกลางฟลอร์` },
+    ],
+    office: [
+      { name: "หัวหน้าวิชัย (ผู้จัดการฝ่าย)", desc: `หัวหน้าจอมเฮี้ยบที่สั่งทุกคนอยู่ทำโอทีดึกที่${location}` },
+      { name: "คุณแอน (ฝ่ายบุคคล)", desc: `HR ที่กุมความลับเรื่องโบนัสและใบเตือนของทุกคนไว้ในแฟ้ม` },
+      { name: "บอสก้อง (ผู้บริหาร)", desc: `เจ้าของบริษัทที่เพิ่งประกาศว่าจะปลดคนออกหลังจบโปรเจกต์นี้` },
+      { name: "น้องเฟิร์น (เลขาหน้าห้อง)", desc: `คนที่รู้รหัสผ่านไฟล์ลับทั้งหมดใน${location}` },
+    ],
+    food: [
+      { name: "เจ๊ไฝ (เจ้าของร้าน)", desc: `เจ้าของ${location}ปากแซ่บที่เพิ่งทะเลาะกับทั้งลูกค้าและพนักงาน` },
+      { name: "เชฟเอก (หัวหน้าครัว)", desc: `เชฟอารมณ์ร้อนที่หวงสูตรลับประจำ${location}ยิ่งกว่าชีวิต` },
+      { name: "น้องมินนี่ (สายรีวิวอาหาร)", desc: `อินฟลูเอนเซอร์ที่ขู่จะรีวิวให้ 1 ดาวหลังเจอเรื่องไม่ชอบมาพากล` },
+      { name: "คุณแอน (ผู้จัดการร้าน)", desc: `ผู้จัดการที่เพิ่งจับได้ว่ามีคนแอบยักยอกเงินทอนใน${location}` },
+    ],
+    stay: [
+      { name: "คุณแอน (ผู้ดูแลสถานที่)", desc: `ผู้ดูแล${location}ที่ชอบแอบจดความลับของทุกคนใส่สมุด` },
+      { name: "ลุงสมชาย (เจ้าของที่ดิน)", desc: `เศรษฐีขี้บ่นที่เพิ่งขู่จะไล่ทุกคนออกจาก${location}` },
+      { name: "เจ๊ไฝ (ผู้จัดทริป)", desc: `คนชวนทุกคนมาที่${location} แต่ดันกุมหนี้สินและเรื่องฉาวไว้เพียบ` },
+      { name: "น้องมินนี่ (อินฟลูเอนเซอร์)", desc: `สายไลฟ์สดที่ชอบแอบถ่ายคลิปหลุดคนอื่นใน${location}` },
+      { name: "อาจารย์คง (นักสะสมของเก่า)", desc: `คนเงียบขรึมที่พกของล้ำค่าติดตัวมาที่${location}` },
+    ],
+  };
+  const chosenVictim = pickOne(victimPools[category]);
+  const victimName = chosenVictim.name;
+
+  const timeWindowsByCat: Record<
+    LocationCategory,
+    Array<{ death: string; discovery: string; before: string; after: string; windowText: string; preSceneTime: string; sceneHour: number }>
+  > = {
+    hospital: [
+      { death: "01.30 น.", discovery: "04.00 น.", before: "01.15 น.", after: "01.45 น.", windowText: "01.00-02.00 น.", preSceneTime: "23.45 น.", sceneHour: 0 },
+      { death: "15.40 น.", discovery: "18.20 น.", before: "15.25 น.", after: "15.52 น.", windowText: "15.15-16.00 น.", preSceneTime: "14.10 น.", sceneHour: 15 },
+    ],
+    nightlife: [
+      { death: "00.40 น.", discovery: "02.15 น.", before: "00.25 น.", after: "00.52 น.", windowText: "00.15-01.00 น.", preSceneTime: "22.50 น.", sceneHour: 23 },
+      { death: "23.30 น.", discovery: "01.10 น.", before: "23.15 น.", after: "23.45 น.", windowText: "23.00-23.50 น.", preSceneTime: "21.40 น.", sceneHour: 22 },
+      { death: "01.15 น.", discovery: "03.00 น.", before: "01.00 น.", after: "01.28 น.", windowText: "00.50-01.40 น.", preSceneTime: "23.30 น.", sceneHour: 0 },
+    ],
+    office: [
+      { death: "21.30 น.", discovery: "23.15 น.", before: "21.15 น.", after: "21.45 น.", windowText: "21.00-22.00 น.", preSceneTime: "19.30 น.", sceneHour: 20 },
+      { death: "22.20 น.", discovery: "07.30 น. (เช้าวันถัดมา)", before: "22.05 น.", after: "22.35 น.", windowText: "22.00-22.45 น.", preSceneTime: "20.15 น.", sceneHour: 21 },
+    ],
+    food: [
+      { death: "21.45 น.", discovery: "23.10 น.", before: "21.30 น.", after: "21.55 น.", windowText: "21.15-22.15 น.", preSceneTime: "19.50 น.", sceneHour: 20 },
+      { death: "16.00 น.", discovery: "20.30 น.", before: "15.45 น.", after: "16.15 น.", windowText: "15.30-16.30 น.", preSceneTime: "14.20 น.", sceneHour: 15 },
+    ],
+    stay: [
+      { death: "14.30 น.", discovery: "20.30 น.", before: "14.15 น.", after: "14.40 น.", windowText: "14.00-15.00 น.", preSceneTime: "13.10 น.", sceneHour: 14 },
+      { death: "16.00 น.", discovery: "22.00 น.", before: "15.50 น.", after: "16.12 น.", windowText: "15.30-16.30 น.", preSceneTime: "14.20 น.", sceneHour: 15 },
+      { death: "21.00 น.", discovery: "07.00 น. (เช้าวันถัดมา)", before: "20.45 น.", after: "21.15 น.", windowText: "20.30-21.30 น.", preSceneTime: "19.30 น.", sceneHour: 20 },
+    ],
+  };
+  const tw = pickOne(timeWindowsByCat[category]);
+
+  const others = shuffleArray(players.filter((p) => p.id !== murderer.id));
+  const suspectA = others[0] ?? murderer;
+  const suspectB = others[1] ?? murderer;
+  const suspectC = others[2] ?? suspectA;
+  const suspectD = others[3] ?? suspectB;
+
+  const scenarioTwists =
+    category === "hospital"
+      ? [
+          {
+            preEvent: `สัญญาณไฟสำรองในโซนห้องฉุกเฉินของ${location}เกิดขัดข้องดับไป 10 นาที เสียงเครื่องวัดชีพจรดังระงม`,
+            accident: `สวนกับ${victimName}ตรงทางเดินมืดๆ หน้าห้องเก็บยาขณะถือ${murderer.item} เลยตกใจฟาดใส่เต็มแรง`,
+            condition: `นาฬิกาจับชีพจรหรือนาฬิกาข้อมือผู้ตายหยุดเดินที่ ${tw.death} ข้างศพมีรถเข็นยาคว่ำอยู่`,
+          },
+          {
+            preEvent: `${victimName}เพิ่งเปิดแฟ้มประวัติลับของคนในกลุ่มแล้วขู่ว่าจะส่งเรื่องให้บอร์ด${location}สอบสวนคืนนี้`,
+            accident: `ตาม${victimName}เข้าไปในห้องเก็บเวชระเบียนเพื่อแย่งแฟ้มคืน จนเกิดการยื้อแย่ง${murderer.item}`,
+            condition: `พบแฟ้มประวัติคนไข้กระจัดกระจายเต็มพื้นและหน้ากากอนามัยขาดตกอยู่ข้างศพ`,
+          },
+          {
+            preEvent: `ช่วงเปลี่ยนเวร ${victimName}บ่นว่าเวียนหัวเหมือนโดนวางยาบางอย่าง เลยเดินโซเซไปทางห้องพักแพทย์`,
+            accident: `เดินถือ${murderer.item}ไปเจอ${victimName}หน้าลิฟต์ขนเตียงผู้ป่วยพอดี เกิดเหตุชุลมุนจนพลั้งมือ`,
+            condition: `ปุ่มกดลิฟต์มีคราบเปื้อนสีเข้ม และรองเท้าแตะโรงพยาบาลหลุดอยู่ข้างหนึ่ง`,
+          },
+        ]
+      : category === "nightlife"
+      ? [
+          {
+            preEvent: `จู่ๆ ไฟสปอตไลท์และเครื่องเสียงใน${location}ก็ดับพรึ่บไป 10 นาที ท่ามกลางเสียงโห่ของลูกค้า`,
+            accident: `ชนเข้ากับ${victimName}ตรงทางเดินมืดๆ ข้างห้องน้ำระหว่างถือ${murderer.item} เลยตกใจเหวี่ยงใส่เต็มแรง`,
+            condition: `นาฬิกาข้อมือผู้ตายหน้าปัดแตกหยุดที่ ${tw.death} ข้างตัวมีแก้วเครื่องดื่มหกกระจาย`,
+          },
+          {
+            preEvent: `${victimName}เมาได้ที่แล้วประกาศว่าจะแฉคลิปหลุดของคนในโต๊ะ VIP คืนนี้`,
+            accident: `ตาม${victimName}ออกไปหลังร้านตรงจุดสูบบุหรี่เพื่อห้ามไม่ให้แฉ แต่ยื้อแย่ง${murderer.item}กันจนพลาด`,
+            condition: `มือถือของผู้ตายจอแตกยับ คาดว่าถูกทำตกตอนเกิดการยื้อแย่งหลังร้าน`,
+          },
+          {
+            preEvent: `หลังดื่มไปหลายแก้ว ${victimName}บ่นว่าเวียนหัวคลื่นไส้เลยเดินโซเซออกไปสูดอากาศด้านหลัง`,
+            accident: `เดินถือ${murderer.item}ไปเจอ${victimName}ตรงซอยข้างร้านพอดี เกิดเหตุชุลมุนจนพลั้งมือ`,
+            condition: `พบรอยรองเท้าลื่นไถลบนพื้นเปียกและบัตรโต๊ะ VIP ตกอยู่ข้างศพ`,
+          },
+        ]
+      : [
+          {
+            preEvent: `หลังมื้ออาหาร ${victimName}บ่นว่าท้องเสียหนักแล้วรีบวิ่งออกไปด้านหลัง`,
+            accident: `ไปเจอ${victimName}ที่กำลังปวดท้องนั่งหลบมุมอยู่พอดี ทั้งคู่ตกใจจนเกิดเหตุชุลมุนและพลั้งมือ`,
+            condition: `ศพแข็งตัว ในมือกำสมุดโน้ตที่ถูกคั่นหน้าไว้`,
+          },
+          {
+            preEvent: `จู่ๆ ไฟใน${location}ก็ดับพรึ่บไป 15 นาที ทุกคนต่างแยกย้ายกันไปดูคัตเอาต์และหาไฟฉาย`,
+            accident: `ชนเข้ากับ${victimName}ในความมืดระหว่างถือ${murderer.item} เลยตกใจเหวี่ยงใส่เต็มแรง`,
+            condition: `พบร่องรอยการล้มกระแทกพื้นอย่างแรง นาฬิกาข้อมือผู้ตายหยุดเดินที่เวลา ${tw.death}`,
+          },
+          {
+            preEvent: `${victimName}ประกาศว่าจะเปิดโปงความลับของคนในกลุ่ม ทำให้บรรยากาศตึงเครียดสุดขีด`,
+            accident: `แอบตามไปเจรจากับ${victimName}เรื่องความลับ แต่คุยไม่ลงตัวจนเกิดการยื้อแย่ง${murderer.item}`,
+            condition: `มือถือของผู้ตายหน้าจอแตกยับ คาดว่าถูกทำตกตอนเกิดการยื้อแย่ง`,
+          },
+        ];
+  const twist = pickOne(scenarioTwists);
+
+  const scenePool = shuffleArray(
+    category === "hospital"
+      ? [
+          (p: PlayerRecord) =>
+            `${p.name} (${p.role}) แอบเข้าไปค้นตู้ยาตรงห้องจ่ายยาพร้อม${p.item} พอได้ยินเสียงฝีเท้าก็รีบปิดไฟหลบ`,
+          (p: PlayerRecord, partner: PlayerRecord) =>
+            `${p.name} (${p.role}) ยืนเถียงกับ${partner.name}หน้าห้องเก็บเวชระเบียนเรื่องแฟ้มคนไข้ที่หายไป`,
+          (p: PlayerRecord) =>
+            `${p.name} (${p.role}) เข็นรถเข็นอุปกรณ์ผ่านหน้าห้องดับจิตคนเดียวทั้งที่ถือ${p.item}ไว้แน่น`,
+          (p: PlayerRecord, partner: PlayerRecord) =>
+            `${p.name} (${p.role}) กับ${partner.name}รีบวิ่งไปดูหน้าจอเครื่องวัดชีพจรที่ดังเตือนผิดปกติ แต่พอไปถึงกลับไม่เจอใคร`,
+          (p: PlayerRecord) =>
+            `${p.name} (${p.role}) เดินออกจากลิฟต์ขนผู้ป่วยด้วยสีหน้าตื่นตระหนกพร้อมซ่อน${p.item}ไว้ใต้เสื้อคลุม`,
+          (p: PlayerRecord, partner: PlayerRecord) =>
+            `${p.name} (${p.role}) ถูก${victimName}สั่งให้หยุดใช้${p.item}ตรงทางเดินห้อง ICU จน${partner.name}ต้องเข้ามาช่วยเคลียร์`,
+          (p: PlayerRecord) =>
+            `${p.name} (${p.role}) แอบไปล้างคราบสีเข้มบางอย่างที่อ่างล้างมือห้องฉุกเฉินก่อนจะเดินหายไปทางบันไดหนีไฟ`,
+        ]
+      : category === "nightlife"
+      ? [
+          (p: PlayerRecord) =>
+            `${p.name} (${p.role}) แยกตัวไปยืนมุมอับข้างห้องน้ำพร้อม${p.item} อ้างว่าหนีเสียงเพลงดัง`,
+          (p: PlayerRecord, partner: PlayerRecord) =>
+            `${p.name} (${p.role}) กำลังโชว์${p.item}ให้${partner.name}ดูหน้าเคาน์เตอร์บาร์ ก่อนจะหันไปมองทางโซน VIP เหมือนเห็นใครบางคน`,
+          (p: PlayerRecord, partner: PlayerRecord) =>
+            `${p.name} (${p.role}) นั่งบ่นเรื่อง${victimName}ให้${partner.name}ฟังพลางเช็ด${p.item}ไปด้วย`,
+          (p: PlayerRecord) =>
+            `${p.name} (${p.role}) เดินถือ${p.item}ออกไปทางซอยข้าง${location} แล้วหายเงียบไปพักใหญ่ก่อนกลับมาแบบเหงื่อท่วม`,
+          (p: PlayerRecord) =>
+            `${p.name} (${p.role}) ถูก${victimName}เดินมาชนจนเครื่องดื่มหกใส่${p.item} เลยหงุดหงิดเดินเลี่ยงออกไป`,
+          (p: PlayerRecord, partner: PlayerRecord) =>
+            `${p.name} (${p.role}) ชวน${partner.name}ไปดูตรงหน้าบูธดีเจ แต่พอไฟสลัวลงทั้งคู่ก็พลัดหลงกัน`,
+          (p: PlayerRecord) =>
+            `${p.name} (${p.role}) ทำ${p.item}หล่นเสียงดังแข่งกับเสียงเพลง ก่อนจะรีบเก็บแล้วเดินหายไปทางหลังร้าน`,
+        ]
+      : [
+          (p: PlayerRecord) =>
+            `${p.name} (${p.role}) แอบไปยืนคุยโทรศัพท์เสียงเครียดตรงมุมอับของ${location}พร้อมกำ${p.item}แน่น`,
+          (p: PlayerRecord, partner: PlayerRecord) =>
+            `${p.name} (${p.role}) ยืนโต้เถียงกับ${partner.name}เรื่องข้อความปริศนาที่${victimName}ส่งมาขู่`,
+          (p: PlayerRecord, partner: PlayerRecord) =>
+            `${p.name} (${p.role}) นั่งบ่นเรื่อง${victimName}ให้${partner.name}ฟังพลางเช็ด${p.item}ไปด้วยอย่างใจลอย`,
+          (p: PlayerRecord) =>
+            `${p.name} (${p.role}) เดินถือ${p.item}ออกไปทางหลัง${location} แล้วหายเงียบไปเกือบครึ่งชั่วโมงก่อนกลับมาแบบเหงื่อท่วม`,
+          (p: PlayerRecord) =>
+            `${p.name} (${p.role}) ถูก${victimName}เข้ามาป่วนระหว่างกำลังใช้${p.item} จน${p.name}หงุดหงิดเดินหนีออกไป`,
+          (p: PlayerRecord, partner: PlayerRecord) =>
+            `${p.name} (${p.role}) ชวน${partner.name}ไปเช็กกล้องวงจรปิด แต่พอถึงห้องควบคุมกลับพบว่าสัญญาณถูกตัด`,
+          (p: PlayerRecord) =>
+            `${p.name} (${p.role}) รีบเดินออกจากห้องเก็บของพร้อมซ่อน${p.item}ไว้ข้างหลังพอเห็นคนเดินผ่านมา`,
+        ]
+  );
+
+  const shuffledPlayers = shuffleArray(players);
+  const vividDay2Scenes = shuffledPlayers.map((p, idx) => {
+    const partner = shuffledPlayers[(idx + 1) % shuffledPlayers.length];
+    const fn = scenePool[idx % scenePool.length];
+    const hourStr = String(tw.sceneHour).padStart(2, "0");
+    return {
+      day_label: category === "nightlife" || category === "hospital" ? "คืนเกิดเหตุ" : "วันเกิดเหตุ",
+      time: `${hourStr}.${String((idx * 7) % 60).padStart(2, "0")} น.`,
+      event: fn(p, partner),
+    };
+  });
+
+  const day1Pools =
+    category === "hospital"
+      ? [
+          {
+            day_label: "ช่วงเย็นก่อนเข้าเวร",
+            time: "17.30 น.",
+            event: `ทุกคนมารวมตัวเช็กชื่อเข้าเวรที่${location} ${victimName}พูดเปรยว่าคืนนี้จะมีการตรวจเช็กสต็อกยาและแฟ้มลับ`,
+          },
+          {
+            day_label: "ช่วงค่ำก่อนเกิดเหตุ",
+            time: "19.15 น.",
+            event: `${suspectA.name} (${suspectA.role}) ทะเลาะกับ${victimName}หน้าห้องฉุกเฉินเรื่อง${suspectA.item} จน${suspectB.name}ต้องเข้ามาห้าม`,
+          },
+          {
+            day_label: "ช่วงดึกก่อนเกิดเหตุ",
+            time: "21.30 น.",
+            event: `${suspectC.name} (${suspectC.role}) กับ${murderer.name} (${murderer.role}) เดินตรวจเวรผ่านห้องพักฟื้น โดยมี${suspectD.name}แอบมองตามหลัง`,
+          },
+          {
+            day_label: "ช่วงดึกก่อนเกิดเหตุ",
+            time: "22.45 น.",
+            event: `ทุกคนมานั่งพักเบรกที่ห้องพักเจ้าหน้าที่ ${suspectD.name}แอบดูผลตรวจบนโต๊ะ${victimName} ส่วน${murderer.name}เช็ด${murderer.item}เงียบๆ`,
+          },
+        ]
+      : category === "nightlife"
+      ? [
+          {
+            day_label: "หัวค่ำวันเกิดเหตุ",
+            time: "20.00 น.",
+            event: `ทุกคนนัดรวมตัวเปิดโต๊ะที่${location} ชนแก้วกับ${victimName} บรรยากาศช่วงแรกยังคึกคัก`,
+          },
+          {
+            day_label: "หัวค่ำวันเกิดเหตุ",
+            time: "21.15 น.",
+            event: `${suspectA.name} (${suspectA.role}) มีปากเสียงกับ${victimName}หน้าเคาน์เตอร์บาร์เรื่อง${suspectA.item} จน${suspectB.name}ต้องเข้ามาห้าม`,
+          },
+          {
+            day_label: "หัวค่ำวันเกิดเหตุ",
+            time: "22.00 น.",
+            event: `${suspectC.name} (${suspectC.role}) กับ${murderer.name} (${murderer.role}) เดินออกไปสูดอากาศข้างร้าน โดยมี${suspectD.name}มองตาม`,
+          },
+          {
+            day_label: "หัวค่ำวันเกิดเหตุ",
+            time: "22.30 น.",
+            event: `ทุกคนกลับมานั่งรวมโต๊ะ ${suspectD.name}แอบหยิบเครื่องดื่มของ${victimName}มาดื่ม ส่วน${murderer.name}ก้มหน้าเช็ด${murderer.item}เงียบๆ`,
+          },
+        ]
+      : [
+          {
+            day_label: "วันก่อนเกิดเหตุ",
+            time: "08.30 น.",
+            event: `ทุกคนมารวมตัวพร้อมกันที่${location} แล้วล้อมวงพูดคุยกับ${victimName} บรรยากาศช่วงแรกยังดูปกติ`,
+          },
+          {
+            day_label: "วันก่อนเกิดเหตุ",
+            time: "11.00 น.",
+            event: `${suspectA.name} (${suspectA.role}) ทะเลาะกับ${victimName}อย่างดุเดือดเรื่อง${suspectA.item} จน${suspectB.name}ต้องเข้ามาห้าม`,
+          },
+          {
+            day_label: "วันก่อนเกิดเหตุ",
+            time: "14.30 น.",
+            event: `${suspectC.name} (${suspectC.role}) กับ${murderer.name} (${murderer.role}) แอบออกไปคุยลับหลัง${location} โดยมี${suspectD.name}เดินตามหลัง`,
+          },
+          {
+            day_label: "วันก่อนเกิดเหตุ",
+            time: "19.00 น.",
+            event: `ทุกคนนั่งรวมวงกัน ${suspectD.name}แอบเปิดดูโน้ตของ${victimName} ส่วน${murderer.name}นั่งเช็ด${murderer.item}เงียบๆ อยู่มุมมืด`,
+          },
+        ];
+
+  const timeline = [
+    ...day1Pools.slice(0, 3),
+    {
+      day_label: category === "nightlife" || category === "hospital" ? "คืนเกิดเหตุ" : "วันเกิดเหตุ",
+      time: tw.preSceneTime,
+      event: `${twist.preEvent} ส่วน${suspectA.name}, ${suspectB.name} และ${murderer.name}ต่างแยกย้ายกันไปคนละมุม`,
+    },
+    ...vividDay2Scenes,
+    {
+      day_label: category === "nightlife" || category === "hospital" ? "คืนเกิดเหตุ" : "วันเกิดเหตุ",
+      time: tw.discovery,
+      event: `${suspectB.name} และ${murderer.name} เดินมาพบศพ${victimName} คาดว่าเสียชีวิตตั้งแต่เวลา ${tw.death}`,
+    },
+  ];
+
+  const clueCtx = {
+    location,
+    victimName,
+    murderer,
+    suspectA,
+    suspectB,
+    suspectC,
+    tw,
+  };
+
+  const cluePoolTemplate = shuffleArray(buildPrivateCluePool(clueCtx));
+  const bodyCondition = pickOne(buildBodyConditionPool(clueCtx));
+  const suggestedAlibi = pickOne(buildMurdererAlibiPool(clueCtx));
+
+  let clueIdx = 0;
+  const private_clues = players.map((p) => {
+    const othersFromMe = shuffleArray(players.filter((x) => x.id !== p.id));
+    const t1 = othersFromMe[0] ?? suspectA;
+    const t2 = othersFromMe[1] ?? suspectB;
+    const t3 = othersFromMe[2] ?? murderer;
+
+    if (p.id === murderer.id) {
+      return {
+        player_name: p.name,
+        clue: `คุณเห็น${t1.name}เดินหน้าตาตื่นกลับมาตอน ${tw.after} พร้อมรีบซ่อน${t1.item}ไว้ข้างหลังเหมือนเพิ่งไปทำเรื่องผิดมา (ใช้โยนความผิดได้)`,
+        is_misleading: true,
+      };
+    }
+
+    const fn = cluePoolTemplate[clueIdx % cluePoolTemplate.length];
+    clueIdx += 1;
+    const built = fn(t1, t2, t3);
+    return {
+      player_name: p.name,
+      clue: built.clue,
+      is_misleading: built.is_misleading,
+    };
+  });
+
+  const motivePools: Record<GameTone, string[]> = {
+    chaotic_funny: [
+      `อุบัติเหตุสุดฮา: ${murderer.name}ตกใจเสียงผีหลอกเลยเผลอเหวี่ยง${murderer.item}ไปโดนเต็มๆ`,
+      `เรื่องกินล้วนๆ: แย่งของกินชิ้นสุดท้ายกันจน${murderer.name}เผลอใช้${murderer.item}ฟาดผิดจังหวะ`,
+      `เข้าใจผิดคิดว่าเป็นโจร: ${victimName}ย่องมาแกล้ง แต่${murderer.name}สวนด้วย${murderer.item}แบบออโต้`,
+      `ลื่นล้มซ้อนกัน: ${murderer.name}สะดุดขาตัวเองจน${murderer.item}หลุดมือพุ่งใส่${victimName}`,
+      `ปั่นจนเลยเถิด: ท้าพนันโชว์สกิล${murderer.role}กันเล่นๆ แต่ดันพลาดจริงจัง`,
+    ],
+    serious: [
+      `หนี้สินและหลักฐานลับ: ${victimName}ขู่จะแฉเรื่องทุจริตของ${murderer.name}ต่อหน้าทุกคน`,
+      `ความแค้นส่วนตัวในอดีต: ทั้งคู่เคยมีคดีเก่าติดค้างกันมาก่อนและบังเอิญมาเจอกันที่นี่`,
+      `ปิดปากพยาน: ${victimName}บังเอิญไปรู้ความลับสำคัญเกี่ยวกับ${murderer.role}เข้าโดยไม่ตั้งใจ`,
+      `ผลประโยชน์ขัดกัน: มีเรื่องมรดกหรือข้อตกลงลับที่ตกลงกันไม่ได้ใน${location}`,
+      `ความหึงหวงและหักหลัง: ปมความสัมพันธ์ลับที่เก็บซ่อนมานานระเบิดขึ้นในวันนี้`,
+    ],
+    horror: [
+      `ความหวาดระแวงสุดขีด: ${murderer.name}หลอนว่าทุกคนกำลังจะฆ่าตัวเอง เลยชิงลงมือก่อน`,
+      `พิธีกรรมและคำสาป: ${murderer.name}เชื่อว่า${victimName}เป็นตัวการของเรื่องหลอนใน${location}`,
+      `เสียงกระซิบในความมืด: ${murderer.name}สติแตกหลังได้ยินเสียงแปลกๆ รอบตัว`,
+      `ความกลัวครอบงำ: คิดว่า${victimName}ถูกสิงเลยใช้${murderer.item}จัดการแบบไม่ยั้งมือ`,
+      `กับดักมรณะ: พยายามวางกับดักป้องกันตัวจากบางอย่างในความมืดแต่${victimName}ดันเดินมาติดเอง`,
+    ],
+  };
+  const toneTag = pickOne(motivePools[tone]);
+
+  const allGlobalClues = buildGlobalCluePool({
+    location,
+    victimName,
+    murderer,
+    suspectA,
+    suspectB,
+    suspectC,
+    tw,
+  });
+
+  const g = globalThis as unknown as { __recentGlobalClueTitles?: string[] };
+  const recent = g.__recentGlobalClueTitles ?? [];
+  const freshPool = allGlobalClues.filter((c) => !recent.includes(c.title));
+  const candidatePool = shuffleArray(freshPool.length >= 3 ? freshPool : allGlobalClues);
+
+  const selectedGlobals =
+    difficulty === "easy"
+      ? [
+          {
+            title: "สิ่งที่พบในถังขยะ",
+            detail: `พบคราบร่องรอยที่เกิดจาก${murderer.item}ถูกเช็ดทำความสะอาดและทิ้งไว้`,
+          },
+          candidatePool[0],
+        ]
+      : candidatePool.slice(0, 3);
+
+  g.__recentGlobalClueTitles = [
+    ...recent,
+    ...selectedGlobals.map((c) => c.title),
+  ].slice(-60);
+
+  const howItHappened = pickOne(buildHowItHappenedPool(clueCtx, twist.accident));
+  const howCluesConnect = pickOne(
+    buildHowCluesConnectPool(
+      clueCtx,
+      selectedGlobals.map((c) => c.title)
+    )
+  );
+
+  return {
+    ground_truth: {
+      murderer_name: murderer.name,
+      motive_or_accident: toneTag,
+      how_it_happened: howItHappened,
+      murderer_suggested_alibi: suggestedAlibi,
+      how_clues_connect: howCluesConnect,
+    },
+    victim: {
+      name: victimName,
+      description: chosenVictim.desc,
+      time_of_death: tw.death,
+      discovery_time: tw.discovery,
+      body_condition: bodyCondition,
+    },
+    timeline,
+    private_clues,
+    global_clues: selectedGlobals,
+  };
+}
+
+export async function generateCaseWithAI(
+  location: string,
+  tone: GameTone,
+  difficulty: GameDifficulty,
+  players: PlayerRecord[],
+  murderer: PlayerRecord,
+  language: GameLanguage = "th"
+): Promise<{ generated: GeneratedCase; source: "gemini" | "fallback" }> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey.includes("your-gemini-api-key")) {
+    const generated =
+      language === "en"
+        ? buildEnglishFallbackCase(location, tone, difficulty, players, murderer)
+        : language === "zh"
+        ? buildChineseFallbackCase(location, tone, difficulty, players, murderer)
+        : buildFallbackCase(location, tone, difficulty, players, murderer);
+    return {
+      generated,
+      source: "fallback",
+    };
+  }
+
+  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+
+  const prompt = buildPrompt(location, tone, difficulty, players, murderer, language);
+
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.9,
+        responseMimeType: "application/json",
+        responseSchema: GEMINI_RESPONSE_SCHEMA,
+      },
+    }),
+  });
+
+  if (!response.ok) {
+    const errText = await response.text();
+    throw new Error(`Gemini API error (${response.status}): ${errText}`);
+  }
+
+  const payload = (await response.json()) as {
+    candidates?: Array<{
+      content?: { parts?: Array<{ text?: string }> };
+    }>;
+  };
+
+  const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!rawText) {
+    throw new Error("Gemini API returned empty content");
+  }
+
+  const parsed = GeneratedCaseSchema.parse(JSON.parse(rawText));
+  return { generated: parsed, source: "gemini" };
+}
