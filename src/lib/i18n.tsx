@@ -143,6 +143,7 @@ const TRANSLATIONS = {
     editCharBtn: "แก้ไขชื่อ / อาชีพ / ของติดตัว",
     saveCharBtn: "บันทึกการแก้ไข",
     cancelBtn: "ยกเลิก",
+    resetScoresBtn: "รีเซ็ตคะแนน",
   },
   en: {
     home: "Home",
@@ -281,6 +282,7 @@ const TRANSLATIONS = {
     editCharBtn: "Edit Name / Role / Item",
     saveCharBtn: "Save Changes",
     cancelBtn: "Cancel",
+    resetScoresBtn: "Reset Scores",
   },
   zh: {
     home: "首页",
@@ -418,6 +420,7 @@ const TRANSLATIONS = {
     editCharBtn: "修改名字 / 职业 / 物品",
     saveCharBtn: "保存修改",
     cancelBtn: "取消",
+    resetScoresBtn: "重置积分",
   },
 } as const;
 

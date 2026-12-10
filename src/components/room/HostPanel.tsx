@@ -15,6 +15,7 @@ interface HostPanelProps {
   settingsSaved: boolean;
   onStartGame: () => void;
   onSetPhase: (status: GameStatus) => void;
+  onResetScores: () => void;
   onUpdateSettings: (patch: {
     location?: string;
     difficulty?: GameDifficulty;
@@ -31,6 +32,7 @@ export function HostPanel({
   settingsSaved,
   onStartGame,
   onSetPhase,
+  onResetScores,
   onUpdateSettings,
 }: HostPanelProps) {
   const { t } = useLanguage();
@@ -52,6 +54,16 @@ export function HostPanel({
         </div>
 
         <div className="flex flex-wrap gap-2">
+          {room.status === "LOBBY" && room.players.some((p) => p.score > 0) && (
+            <button
+              onClick={onResetScores}
+              disabled={busyAction}
+              className="rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-medium text-zinc-300 transition hover:bg-white/10 disabled:opacity-40"
+            >
+              {t.resetScoresBtn}
+            </button>
+          )}
+
           {room.status === "LOBBY" && (
             <button
               onClick={onStartGame}

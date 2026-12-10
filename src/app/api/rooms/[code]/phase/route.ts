@@ -9,7 +9,8 @@ import {
 import { GAME_STATUSES } from "@/lib/types";
 
 const PhaseSchema = z.object({
-  status: z.enum(GAME_STATUSES),
+  status: z.enum(GAME_STATUSES).optional(),
+  reset_scores: z.boolean().optional(),
 });
 
 export async function POST(
@@ -29,7 +30,21 @@ export async function POST(
     }
 
     const body = await request.json();
-    const { status } = PhaseSchema.parse(body);
+    const { status, reset_scores } = PhaseSchema.parse(body);
+
+    if (reset_scores) {
+      const players = await listPlayersByRoomId(room.id);
+      await Promise.all(
+        players.map((p) => updatePlayerById(p.id, { score: 0 }))
+      );
+      if (!status) {
+        return NextResponse.json({ ok: true, reset_scores: true });
+      }
+    }
+
+    if (!status) {
+      return NextResponse.json({ error: "Missing status" }, { status: 400 });
+    }
 
     if (status === "LOBBY") {
       // Reset room for play again while keeping joined players

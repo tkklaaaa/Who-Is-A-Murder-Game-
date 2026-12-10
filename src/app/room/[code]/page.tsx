@@ -195,6 +195,29 @@ export default function RoomPage() {
     await fetchState();
   }
 
+  async function handleResetScores() {
+    if (!hostToken) return;
+    setError(null);
+    setBusyAction(true);
+    try {
+      const res = await fetch(`/api/rooms/${code}/phase`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-host-token": hostToken,
+        },
+        body: JSON.stringify({ reset_scores: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to reset scores");
+      await fetchState();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error");
+    } finally {
+      setBusyAction(false);
+    }
+  }
+
   async function handleUpdateSettings(patch: {
     location?: string;
     difficulty?: GameDifficulty;
@@ -319,6 +342,7 @@ export default function RoomPage() {
             settingsSaved={settingsSaved}
             onStartGame={handleStartGame}
             onSetPhase={handleSetPhase}
+            onResetScores={handleResetScores}
             onUpdateSettings={handleUpdateSettings}
           />
         )}
