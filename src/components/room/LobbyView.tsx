@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Users } from "lucide-react";
+import { CheckCircle2, Pencil, Users } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import type { PlayerPrivateView, PublicRoomView } from "@/lib/types";
 
@@ -10,17 +10,49 @@ interface LobbyViewProps {
   me: PlayerPrivateView | null;
   joining: boolean;
   onJoin: (payload: { name: string; role: string; item: string }) => Promise<void>;
+  onUpdateCharacter: (payload: { name: string; role: string; item: string }) => Promise<void>;
 }
 
-export function LobbyView({ room, me, joining, onJoin }: LobbyViewProps) {
+export function LobbyView({
+  room,
+  me,
+  joining,
+  onJoin,
+  onUpdateCharacter,
+}: LobbyViewProps) {
   const { t } = useLanguage();
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
   const [item, setItem] = useState("");
 
+  const [editing, setEditing] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editRole, setEditRole] = useState("");
+  const [editItem, setEditItem] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     await onJoin({ name, role, item });
+  }
+
+  function startEditing() {
+    if (!me) return;
+    setEditName(me.name);
+    setEditRole(me.role);
+    setEditItem(me.item);
+    setEditing(true);
+  }
+
+  async function handleEditSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingEdit(true);
+    try {
+      await onUpdateCharacter({ name: editName, role: editRole, item: editItem });
+      setEditing(false);
+    } finally {
+      setSavingEdit(false);
+    }
   }
 
   return (
@@ -77,11 +109,79 @@ export function LobbyView({ room, me, joining, onJoin }: LobbyViewProps) {
             </button>
           </div>
         </form>
+      ) : editing ? (
+        <form
+          onSubmit={handleEditSubmit}
+          className="rounded-3xl border border-emerald-500/30 bg-zinc-900/50 p-6 backdrop-blur-xl"
+        >
+          <h2 className="mb-4 text-lg font-bold text-white">{t.editCharBtn}</h2>
+          <div className="space-y-3.5">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-zinc-400">
+                {t.charNameLabel}
+              </label>
+              <input
+                required
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className="w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2 text-sm text-white focus:border-emerald-500/60 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-zinc-400">
+                {t.charRoleLabel}
+              </label>
+              <input
+                required
+                value={editRole}
+                onChange={(e) => setEditRole(e.target.value)}
+                className="w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2 text-sm text-white focus:border-emerald-500/60 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-zinc-400">
+                {t.charItemLabel}
+              </label>
+              <input
+                required
+                value={editItem}
+                onChange={(e) => setEditItem(e.target.value)}
+                className="w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2 text-sm text-white focus:border-emerald-500/60 focus:outline-none"
+              />
+            </div>
+            <div className="flex gap-2 pt-1">
+              <button
+                type="submit"
+                disabled={savingEdit}
+                className="flex-1 rounded-xl bg-emerald-600 py-2.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+              >
+                {t.saveCharBtn}
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditing(false)}
+                className="rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-medium text-zinc-300 hover:bg-white/10"
+              >
+                {t.cancelBtn}
+              </button>
+            </div>
+          </div>
+        </form>
       ) : (
         <div className="flex flex-col justify-center rounded-3xl border border-emerald-500/30 bg-emerald-950/20 p-6 backdrop-blur-xl">
-          <div className="mb-3 flex items-center gap-2 text-emerald-400">
-            <CheckCircle2 className="h-5 w-5" />
-            <h2 className="font-bold">{t.joinedTitle}</h2>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-emerald-400">
+              <CheckCircle2 className="h-5 w-5" />
+              <h2 className="font-bold">{t.joinedTitle}</h2>
+            </div>
+            <button
+              type="button"
+              onClick={startEditing}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-white/10"
+            >
+              <Pencil className="h-3 w-3 text-amber-300" />
+              <span>{t.editCharBtn}</span>
+            </button>
           </div>
           <p className="text-sm text-zinc-300">
             {t.characterLabel} <span className="font-bold text-white">{me.name}</span> ({me.role})

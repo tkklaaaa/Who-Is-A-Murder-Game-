@@ -140,6 +140,9 @@ const TRANSLATIONS = {
     roomSettingsTitle: "เปลี่ยนสถานที่ / โทน / ความยาก",
     applySettings: "บันทึกสถานที่",
     settingsSaved: "อัปเดตแล้ว",
+    editCharBtn: "แก้ไขชื่อ / อาชีพ / ของติดตัว",
+    saveCharBtn: "บันทึกการแก้ไข",
+    cancelBtn: "ยกเลิก",
   },
   en: {
     home: "Home",
@@ -275,6 +278,9 @@ const TRANSLATIONS = {
     roomSettingsTitle: "Change Location / Tone / Difficulty",
     applySettings: "Update Location",
     settingsSaved: "Updated",
+    editCharBtn: "Edit Name / Role / Item",
+    saveCharBtn: "Save Changes",
+    cancelBtn: "Cancel",
   },
   zh: {
     home: "首页",
@@ -409,6 +415,9 @@ const TRANSLATIONS = {
     roomSettingsTitle: "更改地点 / 风格 / 难度",
     applySettings: "更新地点",
     settingsSaved: "已更新",
+    editCharBtn: "修改名字 / 职业 / 物品",
+    saveCharBtn: "保存修改",
+    cancelBtn: "取消",
   },
 } as const;
 

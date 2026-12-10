@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getPlayerByToken, getRoomByCode, updatePlayerById } from "@/lib/store";
+import {
+  getPlayerByToken,
+  getRoomByCode,
+  listPlayersByRoomId,
+  updatePlayerById,
+} from "@/lib/store";
 import { PlayerPrivateView } from "@/lib/types";
 
 const PRIVATE_CLUE_VISIBLE_STATUSES = new Set([
@@ -11,8 +16,11 @@ const PRIVATE_CLUE_VISIBLE_STATUSES = new Set([
   "REVEAL",
 ]);
 
-const NotesSchema = z.object({
-  notes: z.string().max(4000),
+const PatchMeSchema = z.object({
+  notes: z.string().max(4000).optional(),
+  name: z.string().trim().min(1).max(30).optional(),
+  role: z.string().trim().min(1).max(50).optional(),
+  item: z.string().trim().min(1).max(50).optional(),
 });
 
 export async function GET(
@@ -80,8 +88,38 @@ export async function PATCH(
     }
 
     const body = await request.json();
-    const { notes } = NotesSchema.parse(body);
-    await updatePlayerById(player.id, { notes });
+    const parsed = PatchMeSchema.parse(body);
+
+    const isUpdatingProfile =
+      parsed.name !== undefined || parsed.role !== undefined || parsed.item !== undefined;
+
+    if (isUpdatingProfile) {
+      if (room.status !== "LOBBY") {
+        return NextResponse.json(
+          { error: "เปลี่ยนชื่อหรือของได้เฉพาะก่อนเริ่มเกม (LOBBY) เท่านั้น" },
+          { status: 400 }
+        );
+      }
+      if (parsed.name !== undefined) {
+        const allPlayers = await listPlayersByRoomId(room.id);
+        const dup = allPlayers.some(
+          (p) => p.id !== player.id && p.name.toLowerCase() === parsed.name!.toLowerCase()
+        );
+        if (dup) {
+          return NextResponse.json(
+            { error: "มีคนใช้ชื่อนี้ในห้องแล้ว กรุณาใช้ชื่ออื่น" },
+            { status: 400 }
+          );
+        }
+      }
+    }
+
+    await updatePlayerById(player.id, {
+      ...(parsed.notes !== undefined ? { notes: parsed.notes } : {}),
+      ...(parsed.name !== undefined ? { name: parsed.name } : {}),
+      ...(parsed.role !== undefined ? { role: parsed.role } : {}),
+      ...(parsed.item !== undefined ? { item: parsed.item } : {}),
+    });
 
     return NextResponse.json({ ok: true });
   } catch (err) {

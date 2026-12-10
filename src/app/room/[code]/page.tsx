@@ -221,6 +221,29 @@ export default function RoomPage() {
     await fetchState();
   }
 
+  async function handleUpdateCharacter(payload: {
+    name: string;
+    role: string;
+    item: string;
+  }) {
+    if (!playerToken) return;
+    setError(null);
+    const res = await fetch(`/api/rooms/${code}/me`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "x-player-token": playerToken,
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error || "Failed to update character");
+      throw new Error(data.error || "Failed to update character");
+    }
+    await fetchState();
+  }
+
   if (error && !room) {
     return (
       <div className="min-h-screen">
@@ -301,7 +324,13 @@ export default function RoomPage() {
         )}
 
         {room.status === "LOBBY" && (
-          <LobbyView room={room} me={me} joining={joining} onJoin={handleJoin} />
+          <LobbyView
+            room={room}
+            me={me}
+            joining={joining}
+            onJoin={handleJoin}
+            onUpdateCharacter={handleUpdateCharacter}
+          />
         )}
 
         {room.status === "GENERATING" && (
