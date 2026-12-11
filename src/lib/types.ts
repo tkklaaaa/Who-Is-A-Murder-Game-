@@ -87,11 +87,19 @@ export interface PublicProfile {
   public_personality: string;
 }
 
+export interface ChatMessage {
+  id: string;
+  sender_name: string;
+  text: string;
+  created_at: string;
+}
+
 export interface PublicCaseData {
   victim?: GeneratedCase["victim"] | null;
   timeline?: GeneratedCase["timeline"];
   global_clues?: GeneratedCase["global_clues"];
   public_profiles?: PublicProfile[];
+  chat_messages?: ChatMessage[];
 }
 
 export interface VoteResultSummary {
@@ -168,6 +176,7 @@ export interface PublicRoomView {
   victim: GeneratedCase["victim"] | null;
   timeline: GeneratedCase["timeline"];
   global_clues: GeneratedCase["global_clues"];
+  chat_messages: ChatMessage[];
   solution: SolutionData | null;
   storage_mode: "supabase" | "memory";
   lan_ip?: string | null;

@@ -161,6 +161,11 @@ const TRANSLATIONS = {
     initialTestimonyLabel: "คำให้การช่วงต้นเกม",
     lateTestimonyLabel: "คำให้การภายหลัง (กลางเกม)",
     optionalSecretLabel: "ความลับที่เลือกบอกหรือไม่บอกก็ได้",
+    tabChat: "แชทกลาง",
+    chatTitle: "ช่องแชทกลางในห้อง",
+    chatPlaceholder: "พิมพ์ข้อความ ใบ้คำ หรือแปะหลักฐาน...",
+    chatEmpty: "ยังไม่มีข้อความในห้อง เริ่มพิมพ์คุยกันได้เลย",
+    sendBtn: "ส่ง",
   },
   en: {
     home: "Home",
@@ -317,6 +322,11 @@ const TRANSLATIONS = {
     initialTestimonyLabel: "Opening Testimony",
     lateTestimonyLabel: "Mid-Game Confession / Clue",
     optionalSecretLabel: "Optional Secret (Reveal or Hide)",
+    tabChat: "Chat",
+    chatTitle: "Room Public Chat",
+    chatPlaceholder: "Type a message, clue, or alibi...",
+    chatEmpty: "No messages yet. Start the discussion!",
+    sendBtn: "Send",
   },
   zh: {
     home: "首页",
@@ -472,6 +482,11 @@ const TRANSLATIONS = {
     initialTestimonyLabel: "开局证词",
     lateTestimonyLabel: "中期补充证词 / 线索",
     optionalSecretLabel: "可选择公开或隐瞒的秘密",
+    tabChat: "聊天室",
+    chatTitle: "房间公共聊天",
+    chatPlaceholder: "输入发言、线索或辩解...",
+    chatEmpty: "暂无消息，快来开始讨论吧！",
+    sendBtn: "发送",
   },
 } as const;
 

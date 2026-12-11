@@ -31,7 +31,7 @@ export default function RoomPage() {
   const [playerToken, setPlayerToken] = useState<string | null>(null);
 
   const [joining, setJoining] = useState(false);
-  const [activeTab, setActiveTab] = useState<"secret" | "timeline" | "notes">("timeline");
+  const [activeTab, setActiveTab] = useState<"secret" | "timeline" | "notes" | "chat">("timeline");
   const [notesDraft, setNotesDraft] = useState("");
   const [notesSaved, setNotesSaved] = useState(false);
   const [busyAction, setBusyAction] = useState(false);
@@ -291,6 +291,25 @@ export default function RoomPage() {
     await fetchState();
   }
 
+  async function handleSendChat(text: string) {
+    setError(null);
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (playerToken) headers["x-player-token"] = playerToken;
+    if (hostToken) headers["x-host-token"] = hostToken;
+
+    const res = await fetch(`/api/rooms/${code}/chat`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ text }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error || "Failed to send message");
+      return;
+    }
+    await fetchState();
+  }
+
   if (error && !room) {
     return (
       <div className="min-h-screen">
@@ -400,12 +419,14 @@ export default function RoomPage() {
             <GameTabsView
               room={room}
               me={me}
+              isHost={isHost}
               activeTab={activeTab}
               setActiveTab={setActiveTab}
               notesDraft={notesDraft}
               setNotesDraft={setNotesDraft}
               notesSaved={notesSaved}
               onSaveNotes={handleSaveNotes}
+              onSendChat={handleSendChat}
             />
 
             {room.status === "VOTING" && (
