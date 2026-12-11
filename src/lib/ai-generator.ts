@@ -170,7 +170,8 @@ function buildPrompt(
   murderers: PlayerRecord[],
   language: GameLanguage,
   customPersonalities: Record<string, string> = {},
-  customGenders: Record<string, "male" | "female" | "other"> = {}
+  customGenders: Record<string, "male" | "female" | "other"> = {},
+  killersKnowEachOther: boolean = true
 ): string {
   const langInstruction =
     language === "en"
@@ -217,7 +218,13 @@ function buildPrompt(
 - ระดับความยาก: ${DIFFICULTY_INSTRUCTIONS[difficulty]}
 - รายชื่อผู้เล่นทั้งหมด:
 ${playersJson}
-- ฆาตกรตัวจริงในรอบนี้ (${murderers.length} คน): ${murdererNamesStr} (ห้ามเปลี่ยนตัวฆาตกร${isCoop ? " และทั้งคู่ต้องมีบทบาทร่วมมือกันหรือลงมือซ้อนกันอย่างสมเหตุสมผล เช่น คนหนึ่งวางยา/ล่อ อีกคนตัดไฟหรือลงมือปิดชีพ" : ""})
+- ฆาตกรตัวจริงในรอบนี้ (${murderers.length} คน): ${murdererNamesStr} (ห้ามเปลี่ยนตัวฆาตกร${
+    isCoop
+      ? killersKnowEachOther
+        ? " และทั้งคู่รู้ตัวกันดีว่าใครคือเพื่อนร่วมขบวนการ ต้องมีบทบาทร่วมมือกันอย่างสมเหตุสมผล เช่น คนหนึ่งวางยา/ล่อ อีกคนตัดไฟหรือลงมือปิดชีพ"
+        : " และโหมดนี้คือ ฆาตกรไม่รู้กัน (Blind Killers): ทั้งคู่ต่างคนต่างลงมือแยกกันโดยไม่รู้ว่าอีกคนก็เป็นฆาตกรด้วย! ห้ามระบุชื่อฆาตกรอีกคนในคำให้การหรือ murderer_suggested_alibi เด็ดขาด เพื่อไม่ให้ทั้งคู่รู้ตัวกัน"
+      : ""
+  })
 
 สไตล์โครงเรื่องและตรรกะปริศนาที่ต้องเขียน (ตรรกะยากแบบจับผิดในชีวิตจริง — ห้ามวิชาการเกิน!):
 - **ภาษาและบรรยากาศที่ต้องใช้ (สำคัญมาก!)**:
@@ -262,7 +269,11 @@ ${playersJson}
    - late_testimony: คำให้การที่ให้ภายหลังกลางเกม (2-3 ประโยค: ข้อเท็จจริงย่อยที่เพิ่งนึกออกหรือยอมรับ เช่น เห็นใครเดินออกจากโซน X ตอนกี่โมง, ประตูไหนล็อกอยู่ตอนเวลาไหน, ใครมาขอยืมหรือวางของตอนกี่โมง) — **ต้องเป็นจิ๊กซอว์เชิงเวลา/สถานที่ที่เอาไปหักล้างหรือยืนยัน Alibi ของคนอื่นได้จริง**
    - optional_secret: ความลับดาบสองคมที่ผู้เล่นเลือกได้ว่าจะบอกคนอื่นหรือไม่บอก (ต้องเป็นข้อมูลสำคัญที่ช่วยตัดผู้บริสุทธิ์หรือเปิดโปงความโกหกได้ แต่ถ้าพูดออกไปจะทำให้ตัวเองดูมีพิรุธไปด้วย)
 5. **private_clues**: ใส่เนื้อหาสรุปสั้นๆ จาก late_testimony ของแต่ละคน (ให้ครบทุกคน ไม่ซ้ำกัน)
-6. **murderer_suggested_alibi**: แนวทางการโกหกหรือแถที่เนียนที่สุดสำหรับ ${murdererNamesStr} ตาม Timeline พร้อมวิธีเบี่ยงประเด็นไปหาผู้บริสุทธิ์ที่มีพิรุธ
+6. **murderer_suggested_alibi**: แนวทางการโกหกหรือแถที่เนียนที่สุดสำหรับฆาตกรตาม Timeline พร้อมวิธีเบี่ยงประเด็นไปหาผู้บริสุทธิ์ที่มีพิรุธ${
+    isCoop && !killersKnowEachOther
+      ? " (ห้ามเอ่ยชื่อฆาตกรคนใดคนหนึ่งหรือบอกว่ามีผู้สมรู้ร่วมคิดเด็ดขาด เพราะโหมดนี้ฆาตกรไม่รู้กัน)"
+      : ""
+  }
 7. **global_clues จำนวน 2 ชิ้น (ตรรกะชัด อ่านเข้าใจง่าย ไม่วิชาการ!)**:
    - ชื่อหัวข้อ (title) ต้องสมเหตุสมผลและตรงกับ detail
    - **ห้ามเด็ดขาด**: ห้ามมีชื่อ "${murdererNamesStr}", อาชีพ "${murdererRolesStr}", ของติดตัว "${murdererItemsStr}", คำว่า DNA/ดีเอ็นเอ, ห้ามศัพท์วิชาการ/เทคนิคหนักๆ, และ **ห้ามพาดพิงนิสัย/บุคลิกส่วนตัวของใครเลยแม้แต่ผู้บริสุทธิ์!**
@@ -775,7 +786,8 @@ export async function generateCaseWithAI(
   murderers: PlayerRecord[],
   language: GameLanguage = "th",
   customPersonalities: Record<string, string> = {},
-  customGenders: Record<string, "male" | "female" | "other"> = {}
+  customGenders: Record<string, "male" | "female" | "other"> = {},
+  killersKnowEachOther: boolean = true
 ): Promise<{ generated: GeneratedCase; source: "gemini" | "fallback" }> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || apiKey.includes("your-gemini-api-key")) {
@@ -796,7 +808,8 @@ export async function generateCaseWithAI(
     murderers,
     language,
     customPersonalities,
-    customGenders
+    customGenders,
+    killersKnowEachOther
   );
 
   const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);

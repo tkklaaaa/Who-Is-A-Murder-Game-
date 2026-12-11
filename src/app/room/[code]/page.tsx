@@ -41,6 +41,7 @@ export default function RoomPage() {
   const [locationDraft, setLocationDraft] = useState("");
   const [settingsSaved, setSettingsSaved] = useState(false);
   const [murdererCount, setMurdererCount] = useState<1 | 2>(1);
+  const [killersKnowEachOther, setKillersKnowEachOther] = useState(true);
   const [lastWordsDraft, setLastWordsDraft] = useState("");
   const [sendingLastWords, setSendingLastWords] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -151,7 +152,11 @@ export default function RoomPage() {
           "Content-Type": "application/json",
           "x-host-token": hostToken,
         },
-        body: JSON.stringify({ language: lang, murdererCount }),
+        body: JSON.stringify({
+          language: lang,
+          murdererCount,
+          killersKnowEachOther,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to start");
@@ -464,6 +469,8 @@ export default function RoomPage() {
             settingsSaved={settingsSaved}
             murdererCount={murdererCount}
             setMurdererCount={setMurdererCount}
+            killersKnowEachOther={killersKnowEachOther}
+            setKillersKnowEachOther={setKillersKnowEachOther}
             onStartGame={handleStartGame}
             onSetPhase={handleSetPhase}
             onTriggerMidgameKill={handleTriggerMidgameKill}

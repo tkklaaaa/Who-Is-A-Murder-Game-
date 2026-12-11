@@ -15,6 +15,8 @@ interface HostPanelProps {
   settingsSaved: boolean;
   murdererCount: 1 | 2;
   setMurdererCount: (n: 1 | 2) => void;
+  killersKnowEachOther: boolean;
+  setKillersKnowEachOther: (v: boolean) => void;
   onStartGame: () => void;
   onSetPhase: (status: GameStatus, forceReveal?: boolean) => void;
   onTriggerMidgameKill: () => void;
@@ -36,6 +38,8 @@ export function HostPanel({
   settingsSaved,
   murdererCount,
   setMurdererCount,
+  killersKnowEachOther,
+  setKillersKnowEachOther,
   onStartGame,
   onSetPhase,
   onTriggerMidgameKill,
@@ -287,6 +291,32 @@ export function HostPanel({
                 } disabled:opacity-40`}
               >
                 {t.twoMurderers}
+              </button>
+
+              <span className="ml-2 text-[11px] text-zinc-400">{t.killerModeLabel}:</span>
+              <button
+                type="button"
+                disabled={murdererCount !== 2}
+                onClick={() => setKillersKnowEachOther(true)}
+                className={`rounded-xl border px-2.5 py-1 text-[11px] font-medium transition ${
+                  killersKnowEachOther && murdererCount === 2
+                    ? "border-indigo-400/70 bg-indigo-500/20 text-indigo-200"
+                    : "border-white/10 bg-black/40 text-zinc-400 hover:text-zinc-200"
+                } disabled:opacity-40`}
+              >
+                {t.killersKnowMode}
+              </button>
+              <button
+                type="button"
+                disabled={murdererCount !== 2}
+                onClick={() => setKillersKnowEachOther(false)}
+                className={`rounded-xl border px-2.5 py-1 text-[11px] font-medium transition ${
+                  !killersKnowEachOther && murdererCount === 2
+                    ? "border-rose-500/70 bg-rose-500/20 text-rose-200"
+                    : "border-white/10 bg-black/40 text-zinc-400 hover:text-zinc-200"
+                } disabled:opacity-40`}
+              >
+                {t.killersBlindMode}
               </button>
             </div>
 
