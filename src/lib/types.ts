@@ -23,6 +23,17 @@ export type GameDifficulty = (typeof GAME_DIFFICULTIES)[number];
 export const GAME_LANGUAGES = ["th", "en", "zh"] as const;
 export type GameLanguage = (typeof GAME_LANGUAGES)[number];
 
+export const CharacterDossierSchema = z.object({
+  player_name: z.string(),
+  public_personality: z.string(),
+  secret_personality: z.string(),
+  initial_testimony: z.string(),
+  late_testimony: z.string(),
+  optional_secret: z.string(),
+});
+
+export type CharacterDossier = z.infer<typeof CharacterDossierSchema>;
+
 export const GeneratedCaseSchema = z.object({
   ground_truth: z.object({
     murderer_name: z.string(),
@@ -45,6 +56,7 @@ export const GeneratedCaseSchema = z.object({
       event: z.string(),
     })
   ),
+  player_dossiers: z.array(CharacterDossierSchema).optional(),
   private_clues: z.array(
     z.object({
       player_name: z.string(),
@@ -55,21 +67,23 @@ export const GeneratedCaseSchema = z.object({
   global_clues: z.array(
     z.object({
       title: z.string(),
-      detail: stringSchema(),
+      detail: z.string(),
     })
   ),
 });
 
-function stringSchema() {
-  return z.string();
-}
-
 export type GeneratedCase = z.infer<typeof GeneratedCaseSchema>;
 
+export interface PublicProfile {
+  player_name: string;
+  public_personality: string;
+}
+
 export interface PublicCaseData {
-  victim: GeneratedCase["victim"];
-  timeline: GeneratedCase["timeline"];
-  global_clues: GeneratedCase["global_clues"];
+  victim?: GeneratedCase["victim"] | null;
+  timeline?: GeneratedCase["timeline"];
+  global_clues?: GeneratedCase["global_clues"];
+  public_profiles?: PublicProfile[];
 }
 
 export interface VoteResultSummary {
@@ -82,6 +96,7 @@ export interface VoteResultSummary {
 export interface SolutionData {
   ground_truth: GeneratedCase["ground_truth"];
   private_clues: GeneratedCase["private_clues"];
+  player_dossiers?: CharacterDossier[];
   vote_result?: VoteResultSummary;
 }
 
@@ -123,9 +138,9 @@ export interface PublicPlayerView {
   name: string;
   role: string;
   item: string;
+  public_personality?: string;
   has_voted: boolean;
   score: number;
-  // Only populated when status === 'REVEAL'
   is_murderer?: boolean;
   voted_for_id?: string | null;
   private_clue?: string | null;
@@ -156,8 +171,16 @@ export interface PlayerPrivateView {
   role: string;
   item: string;
   is_murderer: boolean;
+  co_murderers?: string[];
   private_clue: string | null;
   murderer_alibi: string | null;
+  dossier?: {
+    public_personality: string;
+    secret_personality: string;
+    initial_testimony: string;
+    late_testimony: string | null;
+    optional_secret: string;
+  } | null;
   notes: string;
   voted_for_id: string | null;
   score: number;

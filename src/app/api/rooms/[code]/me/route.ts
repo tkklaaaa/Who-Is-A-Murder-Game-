@@ -5,6 +5,7 @@ import {
   getRoomByCode,
   listPlayersByRoomId,
   updatePlayerById,
+  updateRoomByCode,
 } from "@/lib/store";
 import { PlayerPrivateView } from "@/lib/types";
 
@@ -21,6 +22,7 @@ const PatchMeSchema = z.object({
   name: z.string().trim().min(1).max(30).optional(),
   role: z.string().trim().min(1).max(50).optional(),
   item: z.string().trim().min(1).max(50).optional(),
+  personality: z.string().trim().max(80).optional(),
 });
 
 export async function GET(
@@ -46,14 +48,37 @@ export async function GET(
 
     const showPrivateClue = PRIVATE_CLUE_VISIBLE_STATUSES.has(room.status);
 
+    const rawDossier = room.solution?.player_dossiers?.find(
+      (d) => d.player_name.trim().toLowerCase() === player.name.trim().toLowerCase()
+    );
+
+    let coMurderers: string[] | undefined;
+    if (player.is_murderer) {
+      const allPlayers = await listPlayersByRoomId(room.id);
+      const others = allPlayers
+        .filter((p) => p.is_murderer && p.id !== player.id)
+        .map((p) => p.name);
+      if (others.length > 0) coMurderers = others;
+    }
+
     const view: PlayerPrivateView = {
       id: player.id,
       name: player.name,
       role: player.role,
       item: player.item,
       is_murderer: player.is_murderer,
+      co_murderers: coMurderers,
       private_clue: showPrivateClue ? player.private_clue : null,
       murderer_alibi: player.is_murderer ? player.murderer_alibi : null,
+      dossier: rawDossier
+        ? {
+            public_personality: rawDossier.public_personality,
+            secret_personality: rawDossier.secret_personality,
+            initial_testimony: rawDossier.initial_testimony,
+            late_testimony: showPrivateClue ? rawDossier.late_testimony : null,
+            optional_secret: rawDossier.optional_secret,
+          }
+        : null,
       notes: player.notes,
       voted_for_id: player.voted_for_id,
       score: player.score ?? 0,
@@ -91,7 +116,10 @@ export async function PATCH(
     const parsed = PatchMeSchema.parse(body);
 
     const isUpdatingProfile =
-      parsed.name !== undefined || parsed.role !== undefined || parsed.item !== undefined;
+      parsed.name !== undefined ||
+      parsed.role !== undefined ||
+      parsed.item !== undefined ||
+      parsed.personality !== undefined;
 
     if (isUpdatingProfile) {
       if (room.status !== "LOBBY") {
@@ -120,6 +148,29 @@ export async function PATCH(
       ...(parsed.role !== undefined ? { role: parsed.role } : {}),
       ...(parsed.item !== undefined ? { item: parsed.item } : {}),
     });
+
+    if (parsed.personality !== undefined || parsed.name !== undefined) {
+      const existingProfiles = room.public_case?.public_profiles ?? [];
+      const oldProfile = existingProfiles.find(
+        (prof) => prof.player_name.toLowerCase() === player.name.toLowerCase()
+      );
+      const nextName = parsed.name ?? player.name;
+      const nextPersonality =
+        parsed.personality !== undefined
+          ? parsed.personality
+          : oldProfile?.public_personality ?? "";
+      const filtered = existingProfiles.filter(
+        (prof) => prof.player_name.toLowerCase() !== player.name.toLowerCase()
+      );
+      await updateRoomByCode(code, {
+        public_case: {
+          ...(room.public_case ?? {}),
+          public_profiles: nextPersonality
+            ? [...filtered, { player_name: nextName, public_personality: nextPersonality }]
+            : filtered,
+        },
+      });
+    }
 
     return NextResponse.json({ ok: true });
   } catch (err) {

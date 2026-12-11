@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
-import { createPlayer, getRoomByCode, listPlayersByRoomId } from "@/lib/store";
+import { createPlayer, getRoomByCode, listPlayersByRoomId, updateRoomByCode } from "@/lib/store";
 
 const JoinSchema = z.object({
   name: z.string().trim().min(1).max(30),
   role: z.string().trim().min(1).max(50),
   item: z.string().trim().min(1).max(50),
+  personality: z.string().trim().max(80).optional().default(""),
 });
 
 export async function POST(
@@ -60,6 +61,22 @@ export async function POST(
       voted_for_id: null,
       score: 0,
     });
+
+    if (parsed.personality) {
+      const existingProfiles = room.public_case?.public_profiles ?? [];
+      const filtered = existingProfiles.filter(
+        (prof) => prof.player_name.toLowerCase() !== parsed.name.toLowerCase()
+      );
+      await updateRoomByCode(code, {
+        public_case: {
+          ...(room.public_case ?? {}),
+          public_profiles: [
+            ...filtered,
+            { player_name: parsed.name, public_personality: parsed.personality },
+          ],
+        },
+      });
+    }
 
     return NextResponse.json({
       player_id: player.id,

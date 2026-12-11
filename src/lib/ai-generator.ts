@@ -79,6 +79,28 @@ const GEMINI_RESPONSE_SCHEMA = {
         required: ["day_label", "time", "event"],
       },
     },
+    player_dossiers: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          player_name: { type: "STRING" },
+          public_personality: { type: "STRING" },
+          secret_personality: { type: "STRING" },
+          initial_testimony: { type: "STRING" },
+          late_testimony: { type: "STRING" },
+          optional_secret: { type: "STRING" },
+        },
+        required: [
+          "player_name",
+          "public_personality",
+          "secret_personality",
+          "initial_testimony",
+          "late_testimony",
+          "optional_secret",
+        ],
+      },
+    },
     private_clues: {
       type: "ARRAY",
       items: {
@@ -103,7 +125,14 @@ const GEMINI_RESPONSE_SCHEMA = {
       },
     },
   },
-  required: ["ground_truth", "victim", "timeline", "private_clues", "global_clues"],
+  required: [
+    "ground_truth",
+    "victim",
+    "timeline",
+    "player_dossiers",
+    "private_clues",
+    "global_clues",
+  ],
 };
 
 function shuffleArray<T>(arr: T[]): T[] {
@@ -124,15 +153,15 @@ function buildPrompt(
   tone: GameTone,
   difficulty: GameDifficulty,
   players: PlayerRecord[],
-  murderer: PlayerRecord,
+  murderers: PlayerRecord[],
   language: GameLanguage
 ): string {
   const langInstruction =
     language === "en"
-      ? "English (write ALL story text, victim info, timeline, clues, and reveal in natural, vivid English)"
+      ? "English (write ALL story text, victim info, timeline, dossiers, clues, and reveal in natural, vivid English)"
       : language === "zh"
-      ? "Simplified Chinese / 简体中文 (write ALL story text, victim info, timeline, clues, and reveal in natural Simplified Chinese)"
-      : "ภาษาไทยที่เป็นธรรมชาติ อ่านสนุก เข้าใจง่าย";
+      ? "Simplified Chinese / 简体中文 (write ALL story text, victim info, timeline, dossiers, clues, and reveal in natural Simplified Chinese)"
+      : "ภาษาไทยที่เป็นธรรมชาติ อ่านสนุก เข้มข้นเหมือนบทละครสืบสวน (Script Murder)";
 
   const playersJson = JSON.stringify(
     players.map((p) => ({
@@ -144,48 +173,47 @@ function buildPrompt(
     2
   );
 
-  return `คุณคือ Game Master นักแต่งนิยายสืบสวนสำหรับเกมปาร์ตี้ชื่อ "Who is a Murder?"
+  const murdererNamesStr = murderers.map((m) => m.name).join(" และ ");
+  const murdererItemsStr = murderers.map((m) => m.item).join(", ");
+  const murdererRolesStr = murderers.map((m) => m.role).join(", ");
+  const isCoop = murderers.length > 1;
+
+  return `คุณคือ Game Master นักเขียนบทเกมสืบสวนแบบ Script Murder (สไตล์คดีรถไฟ Live Life / โคนัน) สำหรับเกม "Who is a Murder?"
 
 ข้อมูลตั้งต้นของรอบนี้:
-- ภาษาที่ต้องใช้เขียนเนื้อเรื่องและคำใบ้ทั้งหมด: ${langInstruction}
+- ภาษาที่ต้องใช้เขียนทั้งหมด: ${langInstruction}
 - สถานที่: ${location}
 - โทนเรื่อง: ${TONE_INSTRUCTIONS[tone]}
 - ระดับความยาก: ${DIFFICULTY_INSTRUCTIONS[difficulty]}
-- รายชื่อผู้เล่นทั้งหมด (ต้องนำชื่อ อาชีพ และของที่พกติดตัวของทุกคนไปใส่ใน Timeline อย่างสมเหตุสมผล):
+- รายชื่อผู้เล่นทั้งหมด:
 ${playersJson}
-- ผู้ที่เป็นฆาตกรตัวจริงในรอบนี้คือ: ${murderer.name} (ห้ามเปลี่ยนตัวฆาตกร)
+- ฆาตกรตัวจริงในรอบนี้ (${murderers.length} คน): ${murdererNamesStr} (ห้ามเปลี่ยนตัวฆาตกร${isCoop ? " และทั้งคู่ต้องมีบทบาทร่วมมือกันหรือลงมือซ้อนกันอย่างสมเหตุสมผล เช่น คนหนึ่งวางยา/ล่อ อีกคนตัดไฟหรือลงมือปิดชีพ" : ""})
+
+สไตล์โครงเรื่องที่ต้องเขียน (แบบ Script Murder คุณภาพสูง):
+- **ทุกคนมีด้านมืดและแรงจูงใจอยากให้ผู้ตายตายหมด!** (เช่น โกงเงิน, แค้นเรื่องครอบครัว, ถูกหักหลัง, ความสัมพันธ์ลับ, หนี้สิน) เพื่อไม่ให้ใครดูบริสุทธิ์ 100%
+- **คำให้การของแต่ละคนต้องเชื่อมโยงและหักล้างกันเองได้ (Cross-referencing)**: เช่น คน A บอกว่าทำของหาย -> คน B บอกว่าเห็นคน C อยู่ตรงนั้น -> คน D บอกว่าคน E มาขอยืมของไปตอนเช้ามืด -> ข้อมูลทั้งหมดจะชนกันเป็นจิ๊กซอว์!
+- **ของติดตัวถูกส่งต่อ/ทำหาย/ยืมได้เฉพาะเมื่อมีที่มาชัดเจนในคำให้การ** ห้ามสลับของติดตัวมั่วโดยไม่มีเหตุผล
 
 กฎเหล็กในการแต่งเรื่อง:
-1. ผู้เสียชีวิตต้องเป็นตัวละครสมมุติ (NPC) ที่เข้ากับสถานที่ ห้ามฆ่าผู้เล่นคนใดคนหนึ่งในรายชื่อ
-2. คิด ground_truth ให้จบและสมเหตุสมผลก่อนเป็นอันดับแรก (ฆ่าตอนไหน ด้วยอะไร ใครอยู่ที่ไหน และฆาตกรใช้อะไรกลบเกลื่อนหรือเกิดอุบัติเหตุยังไง) — **ข้อมูลใน ground_truth จะถูกซ่อนไว้เฉลยตอนจบเกมเท่านั้น**
+1. ผู้เสียชีวิตต้องเป็นตัวละครสมมุติ (NPC) ที่เข้ากับสถานที่ ห้ามฆ่าผู้เล่นคนใดคนหนึ่งในรายชื่อ สภาพศพต้องมีเบาะแสแปลกๆ 2-3 อย่าง (เช่น อาวุธที่ตกอยู่, เครื่องดื่มกลิ่นแปลก, สิ่งของที่หายไป)
+2. คิด ground_truth ให้จบและสมเหตุสมผลก่อนเป็นอันดับแรก (murderer_name ต้องระบุชื่อฆาตกรครบ: "${murdererNamesStr}") — ข้อมูลใน ground_truth ซ่อนไว้เฉลยตอนจบเท่านั้น
 3. **กฎห้ามสปอยล์ใน timeline (สำคัญที่สุด)**:
-   - timeline คือ "ข้อมูลสาธารณะที่ผู้เล่นทุกคนอ่านตั้งแต่ต้นเกม"
-   - **ห้ามรวมทุกคนไว้ในบรรทัดเดียว!** ห้ามเขียนสรุปรวมว่า "ทุกคนมาถึง ก ทำ X, ข ทำ Y, ค ทำ Z" ในข้อเดียว ให้กระจายผู้เล่นแต่ละคนออกไปมีซีนแยกในหลายช่วงเวลา
-   - **จำนวนเหตุการณ์ขั้นต่ำตามความยาก**:
-     - ระดับง่าย (easy): 7-9 เหตุการณ์
-     - ระดับกลาง (medium): 11-14 เหตุการณ์
-     - ระดับยาก (hard): **15-20 เหตุการณ์ (แบ่งเป็น วันที่ 1 และ วันที่ 2 อย่างละเอียดเหมือนบทหนังสั้น)**
-   - **ความละเอียดแต่ละเหตุการณ์**: เขียนบรรยายให้มีมิติ 2-3 ประโยคต่อเหตุการณ์ (บอกสถานที่ย่อย, กิจกรรม, ความสัมพันธ์, ใครอยู่กับใคร, ใครทะเลาะกับผู้ตาย, ใครหายตัวไปไหนกี่โมง) เพื่อให้ผู้เล่นมีข้อมูลไปเทียบ Alibi และจับผิดกันได้จริง
-   - **ห้าม**เขียนฉากฆาตกรรม ฉากอุบัติเหตุที่ทำให้ผู้ตายเสียชีวิต ห้ามใช้คำว่า "ทำทีเป็น..." และ**ห้าม**เฉลยหรือบอกใบ้ตรงๆ ใน timeline ว่า ${murderer.name} เป็นคนทำ
-   - ในช่วงเวลาตาย ให้เขียนแค่เหตุการณ์ปกติที่ทำให้หลายคนไม่มีพยานยืนยันเวลา (เช่น ทุกคนแยกย้ายกันไปทำกิจกรรมของตัวเอง, มีเสียงดังปริศนา, หรือไฟดับ) แล้วข้ามไปที่เหตุการณ์ "พบศพ" โดยไม่บอกว่าใครฆ่า
-4. สร้าง private_clues ให้ผู้เล่นทุกคน คนละ 1 ข้อ (player_name ต้องตรงกับรายชื่อเป๊ะๆ):
-   - **ห้ามสลับของติดตัว**: ตัวละครแต่ละคนต้องถือ/ใช้เฉพาะของติดตัวของตัวเองตามรายชื่อข้างบนเท่านั้น ห้ามเขียนให้คนหนึ่งไปถือของติดตัวของอีกคนเด็ดขาด
-   - **ห้ามชี้เป้าฆาตกรง่ายเกินไป**: ห้ามบรรยายลักษณะเฉพาะตัวหรือของติดตัวของฆาตกร (เช่น ห้ามเขียนว่า "ถือวัตถุแวววาว" ถ้ามีคนเดียวที่พกดาบ) ให้ใช้เบาะแสที่ตีความได้หลายทาง (เช่น เสียงเดิน, เวลาที่หายไป, ความขัดแย้งของคำพูด) ซึ่งสามารถสงสัยได้ทั้งฆาตกรและผู้บริสุทธิ์อย่างน้อย 2-3 คน
-   - **กฎต่อจิ๊กซอว์ (Multi-Clue Chaining)**: ในระดับกลางและยาก ห้ามให้คำใบ้ส่วนตัวใบใดใบหนึ่งจับฆาตกรได้ด้วยตัวมันเอง ต้องอาศัยการนำข้อมูลจากคำใบ้ส่วนตัวของ **อย่างน้อย 2 คนมาเทียบกับคำใบ้รวม** จึงจะเห็นความขัดแย้งของฆาตกร
-   - ทุกข้อต้อง **ไม่ซ้ำรูปแบบหรือเวลาเดียวกัน** และในระดับกลาง/ยาก **คำใบ้ส่วนใหญ่ต้องเป็น Red Herring (เบาะแสปั่นของคนบริสุทธิ์)** เหลือเบาะแสอ้อมๆ ที่จับผิดฆาตกรได้เพียง 1-2 จุดเท่านั้น
-5. สำหรับฆาตกร (${murderer.name}) ให้สร้าง murderer_suggested_alibi เป็นแนวทางการโกหกหรือแถที่เนียนที่สุดตาม Timeline
-6. สร้าง global_clues จำนวน 2 ชิ้น สำหรับเปิดเผยช่วงท้ายเกม:
-   - ชื่อหัวข้อ (title) ต้องสมเหตุสมผลและตรงกับเนื้อหาใน detail (ห้ามตั้งชื่อหลุดโลกที่ไม่เกี่ยวกับเนื้อหา)
-   - **กฎกระจายความสงสัย (ห้ามรุมชี้คนเดียว!)**:
-     - **ห้าม**ให้คำใบ้รวมทั้ง 2 ชิ้นพูดถึงธีม/ของติดตัวของคนคนเดียวกันซ้ำๆ เด็ดขาด!
-     - ชิ้นที่ 1 ต้องเป็นหลักฐานเชิงเวลา/สถานที่กลางๆ ที่ไม่เกี่ยวกับของติดตัวหรืออาชีพของใครเลย (เช่น เวลาไฟดับ, ประตูล็อกจากด้านนอก, นาฬิกาที่ถูกหมุน, กล้องวงจรปิดขาดช่วง)
-     - ชิ้นที่ 2 เป็นเบาะแสปั่น/หลอกที่โยงไปหาผู้บริสุทธิ์คนอื่น (เพื่อให้วงเถียงกันหนักขึ้น)
-   - **กฎเหล็กห้ามเฉลย (สำคัญมาก)**:
-     - **ห้าม**ระบุชื่อ อาชีพ (${murderer.role}) ของติดตัว (${murderer.item}) หรือผลตรวจ DNA/ลายนิ้วมือ ที่ชี้ไปหา ${murderer.name} คนเดียวเด็ดขาด!
-     - ตัวอย่างที่ **ห้ามเขียนเด็ดขาด**: "ตรงกับ DNA ของคนที่มีอาชีพโจร", "พบบุคคลสวมแว่นตาเดินออกมา" (ถ้ามีคนเดียวที่พกแว่นตา), "ร่องรอยของมีดอีโต้"
-     - ตัวอย่างที่ **ควรเขียน**: "พบคราบน้ำที่เพิ่งถูกล้างในอ่างหลังบ้านตอน 19:45 น.", "ข้อความในมือถือผู้ตายพิมพ์ค้างไว้ว่า 'อย่าไว้ใจคนที่อยู่ชั้นสองตอนไฟดับ'", "นาฬิกาในห้องนิรภัยถูกหมุนถอยหลังไป 20 นาที"
-   - แบ่งเป็นเบาะแสเชิงเวลา/สถานที่ 2 ชิ้น (ที่ตัดช้อยส์ได้บางคนแต่ยังเหลือผู้ต้องสงสัย 2-3 คน) และ **เบาะแสปั่น/หลอก 1 ชิ้น** ที่โยงไปหาผู้บริสุทธิ์เพื่อให้วงเถียงกันหนักขึ้น
-7. ใช้ภาษาที่เป็นธรรมชาติ อ่านสนุก มีมิติเหมือนดูหนังสั้นสืบสวนหรือโคนัน ไม่ต้องย่อให้สั้นเกินไปจนขาดรายละเอียดสำคัญ`;
+   - timeline คือข้อมูลสาธารณะที่ทุกคนอ่านตั้งแต่ต้นเกม
+   - **ห้ามรวมทุกคนไว้ในบรรทัดเดียว!** ให้กระจายซีนแยกชัดเจน
+   - จำนวนเหตุการณ์: ง่าย 7-9 ข้อ / กลาง 11-14 ข้อ / ยาก 14-18 ข้อ
+   - **ห้าม**เขียนฉากฆาตกรรม ฉากอุบัติเหตุที่ทำให้ตาย คำว่า "ทำทีเป็น..." และห้ามเฉลยหรือชี้เป้าฆาตกรใน timeline เด็ดขาด
+4. **สร้าง player_dossiers ให้ผู้เล่นทุกคน (player_name ตรงกับรายชื่อเป๊ะๆ) คนละ 5 ชั้น**:
+   - public_personality: บุคลิกภายนอกที่ทุกคนรู้ (1 ประโยค)
+   - secret_personality: บุคลิกลับและแรงจูงใจด้านมืดที่เห็นได้คนเดียว (ทำไมถึงเกลียด/อยากให้ผู้ตายตาย หรือความลับที่ไม่อยากให้ใครรู้ — **ทุกคนต้องมีด้านมืด**)
+   - initial_testimony: คำให้การเปิดเกม (2-3 ประโยค: อ้างว่าตัวเองอยู่ที่ไหน ทำอะไร เห็นใครคุยกับใคร หรือของอะไรหายไป)
+   - late_testimony: คำให้การที่ให้ภายหลังกลางเกม (2-3 ประโยค: ความจริงที่เพิ่งยอมรับหรือเพิ่งนึกออก เช่น ใครมาขอยืมของ, ตอนไฟดับเห็นใครไม่อยู่ในห้อง, เห็นใครแอบร้องไห้/ซ่อนของ) — **ต้องเป็นจิ๊กซอว์ที่เอาไปชนกับคำให้การคนอื่นได้**
+   - optional_secret: ความลับดาบสองคมที่ผู้เล่นเลือกได้ว่าจะบอกคนอื่นหรือไม่บอก (เช่น ตั้งใจวางของล่อ, รู้ว่าเครื่องดื่มพร่องไปก่อนแล้ว, รู้ความลับดำมืดของอีกคน)
+5. **private_clues**: ใส่เนื้อหาสรุปสั้นๆ จาก late_testimony ของแต่ละคน (ให้ครบทุกคน ไม่ซ้ำกัน)
+6. **murderer_suggested_alibi**: แนวทางการโกหกหรือแถที่เนียนที่สุดสำหรับ ${murdererNamesStr} ตาม Timeline
+7. **global_clues จำนวน 2 ชิ้น**:
+   - ชื่อหัวข้อ (title) ต้องสมเหตุสมผลและตรงกับ detail
+   - ห้ามมีชื่อ "${murdererNamesStr}", อาชีพ "${murdererRolesStr}", ของติดตัว "${murdererItemsStr}", หรือคำว่า DNA/ดีเอ็นเอ เด็ดขาด!
+   - ชิ้นที่ 1 เป็นหลักฐานเชิงเวลา/สภาพแวดล้อมกลางๆ ที่ไม่เกี่ยวกับของใครโดยตรง และชิ้นที่ 2 เป็นเบาะแสปั่น/หลอกที่ชี้ไปหาผู้บริสุทธิ์คนอื่น`;
 }
 
 type LocationCategory = "nightlife" | "office" | "food" | "hospital" | "stay";
@@ -625,16 +653,60 @@ function buildAnyFallbackCase(
   tone: GameTone,
   difficulty: GameDifficulty,
   players: PlayerRecord[],
-  murderer: PlayerRecord,
+  murderers: PlayerRecord[],
   language: GameLanguage
 ): GeneratedCase {
-  if (language === "en") {
-    return buildEnglishFallbackCase(location, tone, difficulty, players, murderer);
+  const primary = murderers[0];
+  const base =
+    language === "en"
+      ? buildEnglishFallbackCase(location, tone, difficulty, players, primary)
+      : language === "zh"
+      ? buildChineseFallbackCase(location, tone, difficulty, players, primary)
+      : buildFallbackCase(location, tone, difficulty, players, primary);
+
+  if (murderers.length > 1) {
+    base.ground_truth.murderer_name = murderers.map((m) => m.name).join(" & ");
   }
-  if (language === "zh") {
-    return buildChineseFallbackCase(location, tone, difficulty, players, murderer);
+
+  if (!base.player_dossiers || base.player_dossiers.length === 0) {
+    base.player_dossiers = players.map((p) => {
+      const clueObj = base.private_clues.find(
+        (c) => c.player_name.trim().toLowerCase() === p.name.trim().toLowerCase()
+      );
+      return {
+        player_name: p.name,
+        public_personality:
+          language === "en"
+            ? `Known as a composed ${p.role} who rarely lets ${p.item} out of sight.`
+            : language === "zh"
+            ? `表面沉稳的${p.role}，总是随身带着${p.item}。`
+            : `ภายนอกดูเป็น${p.role}ที่นิ่งขรึม และมักพก${p.item}ติดตัวไว้เสมอ`,
+        secret_personality:
+          language === "en"
+            ? `Secretly resented ${base.victim.name} over an unpaid debt and hidden scandal.`
+            : language === "zh"
+            ? `暗中对${base.victim.name}怀恨在心，因为对方掌握着自己不为人知的把柄。`
+            : `ความจริงเก็บกดและแค้น${base.victim.name}มานานเพราะถูกกดดันและกุมความลับเรื่องเงินไว้`,
+        initial_testimony:
+          language === "en"
+            ? `I was near ${location} around ${base.victim.time_of_death} with my ${p.item} and noticed someone arguing.`
+            : language === "zh"
+            ? `${base.victim.time_of_death} 前后我带着${p.item}在${location}附近，听到有人在争执。`
+            : `ช่วง ${base.victim.time_of_death} ฉันอยู่ที่${location}พร้อม${p.item} และได้ยินเหมือนมีคนกำลังโต้เถียงกันอยู่ไกลๆ`,
+        late_testimony:
+          clueObj?.clue ??
+          `ตอนเกิดเหตุฉันสังเกตเห็นความผิดปกติบางอย่างใกล้ห้องของ${base.victim.name}`,
+        optional_secret:
+          language === "en"
+            ? `Honestly, I wouldn't mind if ${base.victim.name} disappeared—it actually solves my biggest problem.`
+            : language === "zh"
+            ? `说实话，${base.victim.name}死了反而帮我解决了最大的麻烦。`
+            : `ความจริงถ้า${base.victim.name}หายไปจากโลกนี้ได้ก็คงดี เพราะจะได้ไม่มีใครเอาความลับของฉันไปแฉ`,
+      };
+    });
   }
-  return buildFallbackCase(location, tone, difficulty, players, murderer);
+
+  return base;
 }
 
 function sleep(ms: number) {
@@ -646,20 +718,21 @@ export async function generateCaseWithAI(
   tone: GameTone,
   difficulty: GameDifficulty,
   players: PlayerRecord[],
-  murderer: PlayerRecord,
+  murderers: PlayerRecord[],
   language: GameLanguage = "th"
 ): Promise<{ generated: GeneratedCase; source: "gemini" | "fallback" }> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || apiKey.includes("your-gemini-api-key")) {
     return {
-      generated: buildAnyFallbackCase(location, tone, difficulty, players, murderer, language),
+      generated: buildAnyFallbackCase(location, tone, difficulty, players, murderers, language),
       source: "fallback",
     };
   }
 
+  const murderer = murderers[0];
   const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-  const prompt = buildPrompt(location, tone, difficulty, players, murderer, language);
+  const prompt = buildPrompt(location, tone, difficulty, players, murderers, language);
 
   const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
   let lastError: Error | null = null;
@@ -809,11 +882,13 @@ ${JSON.stringify(parsed.global_clues, null, 2)}
       // Deterministic safety net: guarantee global_clues NEVER leak murderer identity in medium/hard
       if (difficulty !== "easy") {
         const forbiddenTokens = new Set<string>(["dna", "ดีเอ็นเอ", "อัลบิเท็จ", "ของฆาตกร"]);
-        for (const raw of [murderer.name, murderer.role, murderer.item]) {
-          const clean = raw.trim().toLowerCase();
-          if (clean.length >= 2) forbiddenTokens.add(clean);
-          for (const part of clean.split(/[\s,()\/]+/)) {
-            if (part.length >= 3) forbiddenTokens.add(part);
+        for (const m of murderers) {
+          for (const raw of [m.name, m.role, m.item]) {
+            const clean = raw.trim().toLowerCase();
+            if (clean.length >= 2) forbiddenTokens.add(clean);
+            for (const part of clean.split(/[\s,()\/]+/)) {
+              if (part.length >= 3) forbiddenTokens.add(part);
+            }
           }
         }
 
@@ -890,7 +965,7 @@ ${JSON.stringify(parsed.global_clues, null, 2)}
   // Graceful fallback on transient Google overload (503/429) so the game still starts
   console.warn("Gemini overloaded after retries, using fallback story:", lastError?.message);
   return {
-    generated: buildAnyFallbackCase(location, tone, difficulty, players, murderer, language),
+    generated: buildAnyFallbackCase(location, tone, difficulty, players, murderers, language),
     source: "fallback",
   };
 }

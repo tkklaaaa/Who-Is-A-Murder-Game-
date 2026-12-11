@@ -86,6 +86,11 @@ export function GameTabsView({
                 {t.itemLabel} {me.item}
               </span>
             </div>
+            {me.dossier?.public_personality && (
+              <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+                {me.dossier.public_personality}
+              </p>
+            )}
           </section>
 
           {/* 2. Secret Role (Independent Toggle) */}
@@ -139,6 +144,12 @@ export function GameTabsView({
                     </>
                   )}
                 </div>
+                {me.is_murderer && me.co_murderers && me.co_murderers.length > 0 && (
+                  <div className="mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">
+                    <span className="font-semibold text-rose-300">{t.coMurdererLabel} </span>
+                    <span className="font-bold text-white">{me.co_murderers.join(", ")}</span>
+                  </div>
+                )}
                 {me.is_murderer && me.murderer_alibi && (
                   <div className="mt-3 rounded-xl border border-rose-500/20 bg-black/40 p-3.5 text-sm leading-relaxed text-rose-100">
                     <span className="font-semibold text-rose-300">{t.suggestedAlibi} </span>
@@ -180,11 +191,51 @@ export function GameTabsView({
                 {t.tapClueBox}
               </div>
             ) : (
-              <div className="rounded-2xl border border-indigo-400/25 bg-indigo-950/20 p-4">
-                {me.private_clue ? (
-                  <p className="text-sm leading-relaxed text-zinc-100">{me.private_clue}</p>
-                ) : (
-                  <p className="text-sm text-zinc-400">{t.noPrivateClueYet}</p>
+              <div className="space-y-3">
+                {me.dossier?.secret_personality && (
+                  <div className="rounded-2xl border border-rose-400/20 bg-rose-950/15 p-4">
+                    <div className="mb-1 text-[11px] font-semibold text-rose-300 uppercase">
+                      {t.secretPersonalityLabel}
+                    </div>
+                    <p className="text-sm leading-relaxed text-zinc-100">
+                      {me.dossier.secret_personality}
+                    </p>
+                  </div>
+                )}
+
+                {me.dossier?.initial_testimony && (
+                  <div className="rounded-2xl border border-white/10 bg-black/40 p-4">
+                    <div className="mb-1 text-[11px] font-semibold text-zinc-300 uppercase">
+                      {t.initialTestimonyLabel}
+                    </div>
+                    <p className="text-sm leading-relaxed text-zinc-100">
+                      {me.dossier.initial_testimony}
+                    </p>
+                  </div>
+                )}
+
+                <div className="rounded-2xl border border-indigo-400/25 bg-indigo-950/20 p-4">
+                  <div className="mb-1 text-[11px] font-semibold text-indigo-300 uppercase">
+                    {t.lateTestimonyLabel}
+                  </div>
+                  {me.dossier?.late_testimony || me.private_clue ? (
+                    <p className="text-sm leading-relaxed text-zinc-100">
+                      {me.dossier?.late_testimony || me.private_clue}
+                    </p>
+                  ) : (
+                    <p className="text-sm text-zinc-400">{t.noPrivateClueYet}</p>
+                  )}
+                </div>
+
+                {me.dossier?.optional_secret && (
+                  <div className="rounded-2xl border border-amber-400/25 bg-amber-950/15 p-4">
+                    <div className="mb-1 text-[11px] font-semibold text-amber-300 uppercase">
+                      {t.optionalSecretLabel}
+                    </div>
+                    <p className="text-sm leading-relaxed text-amber-100">
+                      {me.dossier.optional_secret}
+                    </p>
+                  </div>
                 )}
               </div>
             )}
@@ -218,6 +269,11 @@ export function GameTabsView({
                         </span>
                       )}
                       <div className="mt-0.5 text-[11px] text-zinc-400">{p.role}</div>
+                      {p.public_personality && (
+                        <div className="mt-0.5 text-[11px] text-zinc-500">
+                          {p.public_personality}
+                        </div>
+                      )}
                     </div>
                     <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-amber-200">
                       {p.item}

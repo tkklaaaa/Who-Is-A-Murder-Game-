@@ -98,16 +98,19 @@ export async function POST(
       const maxVotes = Math.max(0, ...Object.values(voteCounts));
       const topVotedPlayers =
         maxVotes > 0 ? players.filter((p) => voteCounts[p.id] === maxVotes) : [];
-      const murderer = players.find((p) => p.is_murderer);
+      const murderers = players.filter((p) => p.is_murderer);
+      const murdererIdSet = new Set(murderers.map((m) => m.id));
       const murdererCaught = Boolean(
-        murderer && maxVotes > 0 && topVotedPlayers.some((p) => p.id === murderer.id)
+        murderers.length > 0 &&
+          maxVotes > 0 &&
+          topVotedPlayers.some((p) => murdererIdSet.has(p.id))
       );
 
       await Promise.all(
         players.map((p) => {
           let delta = 0;
           if (murdererCaught) {
-            if (!p.is_murderer && p.voted_for_id === murderer?.id) {
+            if (!p.is_murderer && p.voted_for_id && murdererIdSet.has(p.voted_for_id)) {
               delta = 1;
             }
           } else if (p.is_murderer) {

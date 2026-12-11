@@ -50,21 +50,27 @@ export async function GET(
     const isReveal = room.status === "REVEAL";
     const showGlobalClues = GLOBAL_CLUE_VISIBLE_STATUSES.has(room.status);
 
-    const publicPlayers: PublicPlayerView[] = players.map((p) => ({
-      id: p.id,
-      name: p.name,
-      role: p.role,
-      item: p.item,
-      has_voted: Boolean(p.voted_for_id),
-      score: p.score ?? 0,
-      ...(isReveal
-        ? {
-            is_murderer: p.is_murderer,
-            voted_for_id: p.voted_for_id,
-            private_clue: p.private_clue,
-          }
-        : {}),
-    }));
+    const publicPlayers: PublicPlayerView[] = players.map((p) => {
+      const profile = room.public_case?.public_profiles?.find(
+        (prof) => prof.player_name.trim().toLowerCase() === p.name.trim().toLowerCase()
+      );
+      return {
+        id: p.id,
+        name: p.name,
+        role: p.role,
+        item: p.item,
+        public_personality: profile?.public_personality,
+        has_voted: Boolean(p.voted_for_id),
+        score: p.score ?? 0,
+        ...(isReveal
+          ? {
+              is_murderer: p.is_murderer,
+              voted_for_id: p.voted_for_id,
+              private_clue: p.private_clue,
+            }
+          : {}),
+      };
+    });
 
     const view: PublicRoomView = {
       code: room.code,

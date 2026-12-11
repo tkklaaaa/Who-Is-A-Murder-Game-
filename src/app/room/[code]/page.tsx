@@ -37,6 +37,7 @@ export default function RoomPage() {
   const [busyAction, setBusyAction] = useState(false);
   const [locationDraft, setLocationDraft] = useState("");
   const [settingsSaved, setSettingsSaved] = useState(false);
+  const [murdererCount, setMurdererCount] = useState<1 | 2>(1);
   const [error, setError] = useState<string | null>(null);
   const [roomUrl, setRoomUrl] = useState("");
 
@@ -122,7 +123,7 @@ export default function RoomPage() {
           "Content-Type": "application/json",
           "x-host-token": hostToken,
         },
-        body: JSON.stringify({ language: lang }),
+        body: JSON.stringify({ language: lang, murdererCount }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to start");
@@ -357,6 +358,8 @@ export default function RoomPage() {
             locationDraft={locationDraft}
             setLocationDraft={setLocationDraft}
             settingsSaved={settingsSaved}
+            murdererCount={murdererCount}
+            setMurdererCount={setMurdererCount}
             onStartGame={handleStartGame}
             onSetPhase={handleSetPhase}
             onResetScores={handleResetScores}

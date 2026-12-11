@@ -37,11 +37,14 @@ export async function POST(
     const body = await request.json().catch(() => ({}));
     const language =
       body?.language === "en" || body?.language === "zh" ? body.language : "th";
+    const requestedMurderers = body?.murdererCount === 2 && players.length >= 5 ? 2 : 1;
 
     await updateRoomByCode(code, { status: "GENERATING" });
 
-    // Pick random murderer
-    const murderer = players[Math.floor(Math.random() * players.length)];
+    // Pick 1 or 2 random murderers
+    const shuffled = [...players].sort(() => Math.random() - 0.5);
+    const murderers = shuffled.slice(0, requestedMurderers);
+    const murdererIds = new Set(murderers.map((m) => m.id));
 
     try {
       const { generated, source } = await generateCaseWithAI(
@@ -49,20 +52,23 @@ export async function POST(
         room.tone,
         room.difficulty ?? "medium",
         players,
-        murderer,
+        murderers,
         language
       );
 
-      // Persist per-player secret fields
       await Promise.all(
         players.map((p) => {
+          const dossierObj = generated.player_dossiers?.find(
+            (d) => d.player_name.trim().toLowerCase() === p.name.trim().toLowerCase()
+          );
           const clueObj = generated.private_clues.find(
             (c) => c.player_name.trim().toLowerCase() === p.name.trim().toLowerCase()
           );
-          const isMurderer = p.id === murderer.id;
+          const isMurderer = murdererIds.has(p.id);
           return updatePlayerById(p.id, {
             is_murderer: isMurderer,
             private_clue:
+              dossierObj?.late_testimony ??
               clueObj?.clue ??
               `คุณสังเกตเห็นความผิดปกติบางอย่างเกี่ยวกับ${generated.victim.name}ก่อนเกิดเหตุ`,
             murderer_alibi: isMurderer
@@ -79,6 +85,11 @@ export async function POST(
         now.getTime() + room.duration_minutes * 60 * 1000
       ).toISOString();
 
+      const publicProfiles = (generated.player_dossiers ?? []).map((d) => ({
+        player_name: d.player_name,
+        public_personality: d.public_personality,
+      }));
+
       await updateRoomByCode(code, {
         status: "BRIEFING",
         phase_started_at: now.toISOString(),
@@ -87,10 +98,12 @@ export async function POST(
           victim: generated.victim,
           timeline: generated.timeline,
           global_clues: generated.global_clues,
+          public_profiles: publicProfiles,
         },
         solution: {
           ground_truth: generated.ground_truth,
           private_clues: generated.private_clues,
+          player_dossiers: generated.player_dossiers,
         },
       });
 

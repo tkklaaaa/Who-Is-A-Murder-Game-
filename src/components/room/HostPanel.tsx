@@ -13,6 +13,8 @@ interface HostPanelProps {
   locationDraft: string;
   setLocationDraft: (v: string) => void;
   settingsSaved: boolean;
+  murdererCount: 1 | 2;
+  setMurdererCount: (n: 1 | 2) => void;
   onStartGame: () => void;
   onSetPhase: (status: GameStatus) => void;
   onResetScores: () => void;
@@ -30,6 +32,8 @@ export function HostPanel({
   locationDraft,
   setLocationDraft,
   settingsSaved,
+  murdererCount,
+  setMurdererCount,
   onStartGame,
   onSetPhase,
   onResetScores,
@@ -227,6 +231,33 @@ export function HostPanel({
                 ))}
               </div>
             </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
+            <span className="text-[11px] text-zinc-400">{t.murdererCountLabel}:</span>
+            <button
+              type="button"
+              onClick={() => setMurdererCount(1)}
+              className={`rounded-xl border px-3 py-1 text-[11px] font-medium transition ${
+                murdererCount === 1
+                  ? "border-rose-500/70 bg-rose-500/15 text-rose-200"
+                  : "border-white/10 bg-black/40 text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              {t.oneMurderer}
+            </button>
+            <button
+              type="button"
+              disabled={room.players.length < 5}
+              onClick={() => setMurdererCount(2)}
+              className={`rounded-xl border px-3 py-1 text-[11px] font-medium transition ${
+                murdererCount === 2 && room.players.length >= 5
+                  ? "border-rose-500/70 bg-rose-500/15 text-rose-200"
+                  : "border-white/10 bg-black/40 text-zinc-400 hover:text-zinc-200"
+              } disabled:opacity-40`}
+            >
+              {t.twoMurderers}
+            </button>
           </div>
         </div>
       )}
