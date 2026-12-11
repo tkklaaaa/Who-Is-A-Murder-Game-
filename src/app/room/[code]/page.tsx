@@ -193,25 +193,6 @@ export default function RoomPage() {
     await fetchState();
   }
 
-  async function handleKickPlayer(playerId: string) {
-    if (!hostToken) return;
-    setError(null);
-    const res = await fetch(`/api/rooms/${code}/phase`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-host-token": hostToken,
-      },
-      body: JSON.stringify({ kick_player_id: playerId }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setError(data.error || "Failed to remove player");
-      return;
-    }
-    await fetchState();
-  }
-
   async function handleResetScores() {
     if (!hostToken) return;
     setError(null);
@@ -258,25 +239,6 @@ export default function RoomPage() {
     if (patch.location) setLocationDraft(patch.location);
     setSettingsSaved(true);
     setTimeout(() => setSettingsSaved(false), 1500);
-    await fetchState();
-  }
-
-  async function handleKickPlayer(playerId: string) {
-    if (!hostToken) return;
-    setError(null);
-    const res = await fetch(`/api/rooms/${code}/phase`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-host-token": hostToken,
-      },
-      body: JSON.stringify({ kick_player_id: playerId }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setError(data.error || "Failed to remove player");
-      return;
-    }
     await fetchState();
   }
 
