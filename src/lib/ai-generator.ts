@@ -27,7 +27,7 @@ const DIFFICULTY_INSTRUCTIONS: Record<GameDifficulty, string> = {
   easy: "ระดับง่าย (Party Chill): เล่าเรื่องกระชับ 6-8 เหตุการณ์ มีจุดน่าสงสัยชัดเจน 1-2 จุด ตัวหลอกน้อย เหมาะเล่นเร็วๆ เฮฮา",
   medium:
     "ระดับกลาง (Conan Trick-Mode): ต้องยากและหักมุม! 10-12 เหตุการณ์ **ใช้กลลวงเรื่องเวลาหรือสถานที่ (เช่น เสียงดังที่ทุกคนได้ยินไม่ใช่เวลาตายจริง หรือมีคนจัดฉากนาฬิกา/ล็อกประตู)** ทุกคนต้องไม่มีพยานยืนยันเวลาสำคัญเหมือนกันหมด ห้ามมีคำใบ้ไหนชี้ไปที่ของติดตัว/รูปลักษณ์ฆาตกรตรงๆ และ **ต้องเอาคำใบ้ของอย่างน้อย 2 คน + คำใบ้รวมมาต่อกัน** ถึงจะรู้ว่าใครโกหกเรื่องเวลา",
-  hard: "ระดับยาก (Master Detective / หนังสั้นหักมุมซ้อนหักมุม): ยากระดับสูงสุด 12-15 เหตุการณ์ ใช้กลลวงซ้อนกลลวง (เช่น ฆาตกรมีพยานปลอมช่วงเสียงดังเพราะลงมือก่อนหน้านั้นแล้ว, สลับของหรือจัดฉากให้คนอื่นดูเหมือนคนร้ายสุดๆ, มีคำใบ้รหัส/เลขเวลาที่ต้องตีความ) ไม่มีใครรู้ความจริงได้จากคำใบ้เดียว ต้องถกเถียงและตัดช้อยส์ทีละชั้นเท่านั้น",
+  hard: "ระดับยากสูงสุด (Impossible Mastermind / โคนันเดอะมูฟวี่): 15-20 เหตุการณ์ ใช้ทริคสืบสวนขั้นสุดยอด! 1) **Alibi ปลอม/ทริคเวลาตาย**: ฆาตกรต้องมีพยานยืนยันเวลาที่ดูเหมือนบริสุทธิ์สุดๆ (เช่น เสียงดังที่ทุกคนได้ยินเป็นแค่ตัวล่อหรือกับดักตั้งเวลา ผู้ตายเสียชีวิตก่อนหรือหลังหน้านั้น) 2) **จัดฉากป้ายความผิดสุดเนียน**: ผู้บริสุทธิ์อย่างน้อย 2-3 คนต้องมีหลักฐานมัดตัวที่ดูเหมือนคนร้ายมากๆ จนทุกคนเถียงกันยับ 3) **ห้ามมีคำใบ้เดียวที่จับฆาตกรได้**: ต้องเอาคำใบ้ของอย่างน้อย 3 คน + คำใบ้รวม + ไทม์ไลน์มาจับผิดความขัดแย้งเล็กๆ เท่านั้นจึงจะเจอตัวจริง",
 };
 
 const GEMINI_RESPONSE_SCHEMA = {
@@ -162,9 +162,9 @@ ${playersJson}
    - timeline คือ "ข้อมูลสาธารณะที่ผู้เล่นทุกคนอ่านตั้งแต่ต้นเกม"
    - **ห้ามรวมทุกคนไว้ในบรรทัดเดียว!** ห้ามเขียนสรุปรวมว่า "ทุกคนมาถึง ก ทำ X, ข ทำ Y, ค ทำ Z" ในข้อเดียว ให้กระจายผู้เล่นแต่ละคนออกไปมีซีนแยกในหลายช่วงเวลา
    - **จำนวนเหตุการณ์ขั้นต่ำตามความยาก**:
-     - ระดับง่าย (`easy`): 7-9 เหตุการณ์
-     - ระดับกลาง (`medium`): 11-14 เหตุการณ์
-     - ระดับยาก (`hard`): **15-20 เหตุการณ์ (แบ่งเป็น วันที่ 1 และ วันที่ 2 อย่างละเอียดเหมือนบทหนังสั้น)**
+     - ระดับง่าย (easy): 7-9 เหตุการณ์
+     - ระดับกลาง (medium): 11-14 เหตุการณ์
+     - ระดับยาก (hard): **15-20 เหตุการณ์ (แบ่งเป็น วันที่ 1 และ วันที่ 2 อย่างละเอียดเหมือนบทหนังสั้น)**
    - **ความละเอียดแต่ละเหตุการณ์**: เขียนบรรยายให้มีมิติ 2-3 ประโยคต่อเหตุการณ์ (บอกสถานที่ย่อย, กิจกรรม, ความสัมพันธ์, ใครอยู่กับใคร, ใครทะเลาะกับผู้ตาย, ใครหายตัวไปไหนกี่โมง) เพื่อให้ผู้เล่นมีข้อมูลไปเทียบ Alibi และจับผิดกันได้จริง
    - **ห้าม**เขียนฉากฆาตกรรม ฉากอุบัติเหตุที่ทำให้ผู้ตายเสียชีวิต ห้ามใช้คำว่า "ทำทีเป็น..." และ**ห้าม**เฉลยหรือบอกใบ้ตรงๆ ใน timeline ว่า ${murderer.name} เป็นคนทำ
    - ในช่วงเวลาตาย ให้เขียนแค่เหตุการณ์ปกติที่ทำให้หลายคนไม่มีพยานยืนยันเวลา (เช่น ทุกคนแยกย้ายกันไปทำกิจกรรมของตัวเอง, มีเสียงดังปริศนา, หรือไฟดับ) แล้วข้ามไปที่เหตุการณ์ "พบศพ" โดยไม่บอกว่าใครฆ่า
@@ -694,19 +694,31 @@ export async function generateCaseWithAI(
       }
       const parsed = GeneratedCaseSchema.parse(JSON.parse(rawText));
 
-      // Pass 2: For medium/hard, polish global_clues if any clue leaks the murderer's role/item/DNA/name
-      if (difficulty !== "easy") {
-        const leakTerms = [murderer.name, murderer.role, murderer.item, "DNA", "ดีเอ็นเอ"]
-          .map((s) => s.trim().toLowerCase())
-          .filter((s) => s.length >= 2);
+      // Pass 2: For medium (on leak) and ALWAYS for hard, rewrite clues to maximize deception & difficulty
+      const leakTerms = [murderer.name, murderer.role, murderer.item, "DNA", "ดีเอ็นเอ"]
+        .map((s) => s.trim().toLowerCase())
+        .filter((s) => s.length >= 2);
 
-        const hasLeak = parsed.global_clues.some((c) => {
-          const text = `${c.title} ${c.detail}`.toLowerCase();
-          return leakTerms.some((term) => text.includes(term));
-        });
+      const hasLeak = parsed.global_clues.some((c) => {
+        const text = `${c.title} ${c.detail}`.toLowerCase();
+        return leakTerms.some((term) => text.includes(term));
+      });
 
-        if (hasLeak) {
-          const polishPrompt = `คุณคือบรรณาธิการเกมสืบสวน หน้าที่ของคุณคือ "แก้คำใบ้ที่ง่ายเกินไปให้ยากขึ้น"
+      if (difficulty === "hard" || (difficulty === "medium" && hasLeak)) {
+        const polishPrompt =
+          difficulty === "hard"
+            ? `คุณคือสุดยอดนักเขียนนิยายสืบสวนระดับโคนัน หน้าที่ของคุณคือ "อัปเกรดคำใบ้ให้ยากระดับโหดที่สุด"
+ฆาตกรตัวจริงคือ: ${murderer.name} (อาชีพ: ${murderer.role}, ของติดตัว: ${murderer.item})
+ผู้บริสุทธิ์ทั้งหมด: ${players.filter((p) => p.id !== murderer.id).map((p) => `${p.name} (${p.role}, พก ${p.item})`).join(", ")}
+
+นี่คือ private_clues และ global_clues ชุดแรก:
+${JSON.stringify({ private_clues: parsed.private_clues, global_clues: parsed.global_clues }, null, 2)}
+
+จงเขียนทั้ง private_clues และ global_clues ใหม่ทั้งหมดให้ยากสุดขีด (ใช้ภาษาเดิม):
+1. ใน global_clues (3 ชิ้น): ห้ามมีชื่อ "${murderer.name}", อาชีพ "${murderer.role}", ของติดตัว "${murderer.item}", หรือคำว่า DNA/ดีเอ็นเอ เด็ดขาด! ให้เป็นเบาะแสเชิงเวลา (เช่น นาฬิกา/กล้อง/ความคลาดเคลื่อนของเวลา) และหลักฐานปั่นที่ทำให้สงสัยผู้บริสุทธิ์ 2-3 คนแทน
+2. ใน private_clues (ครบทุกคนตามรายชื่อเดิม): ห้ามบรรยายลักษณะหรือของของฆาตกรตรงๆ เด็ดขาด ให้ผู้บริสุทธิ์เกือบทุกคนดูมีพิรุธสุดๆ และเหลือจุดจับผิดฆาตกรแค่รอยต่อเวลาเล็กๆ ที่ต้องเอาคำใบ้ 2-3 คนมาต่อกันถึงจะเอ๊ะ!
+3. ห้ามสลับของติดตัวของผู้เล่นแต่ละคน`
+            : `คุณคือบรรณาธิการเกมสืบสวน หน้าที่ของคุณคือ "แก้คำใบ้ที่ง่ายเกินไปให้ยากขึ้น"
 ฆาตกรตัวจริงคือ: ${murderer.name} (อาชีพ: ${murderer.role}, ของติดตัว: ${murderer.item})
 
 นี่คือ global_clues ที่เพิ่งสร้าง ซึ่งเผลอใบ้ตัวฆาตกรชัดเจนเกินไป:
@@ -715,53 +727,78 @@ ${JSON.stringify(parsed.global_clues, null, 2)}
 จงเขียน global_clues ทั้ง 3 ชิ้นใหม่ทั้งหมดเป็นภาษาเดียวกัน โดย:
 1. ห้ามมีชื่อ "${murderer.name}", อาชีพ "${murderer.role}", ของติดตัว "${murderer.item}", หรือคำว่า DNA/ดีเอ็นเอ อยู่ใน global_clues เด็ดขาด
 2. เปลี่ยนเป็นเบาะแสเชิงเวลา, ร่องรอยสภาพแวดล้อม, หรือความขัดแย้งที่สามารถสงสัยได้หลายคน (อย่างน้อย 2-3 คน)
-3. คงรูปแบบ JSON Array ของ { title, detail } จำนวน 3 ชิ้นเหมือนเดิม`;
+3. คงรูปแบบ JSON ของ { private_clues, global_clues } โดยคง private_clues เดิมไว้`;
 
-          try {
-            const polishRes = await fetch(endpoint, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "x-goog-api-key": apiKey,
-              },
-              body: JSON.stringify({
-                contents: [{ role: "user", parts: [{ text: polishPrompt }] }],
-                generationConfig: {
-                  temperature: 0.8,
-                  responseMimeType: "application/json",
-                  responseSchema: {
-                    type: "ARRAY",
-                    items: {
-                      type: "OBJECT",
-                      properties: {
-                        title: { type: "STRING" },
-                        detail: { type: "STRING" },
+        try {
+          const polishRes = await fetch(endpoint, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": apiKey,
+            },
+            body: JSON.stringify({
+              contents: [{ role: "user", parts: [{ text: polishPrompt }] }],
+              generationConfig: {
+                temperature: 0.85,
+                maxOutputTokens: 4096,
+                responseMimeType: "application/json",
+                responseSchema: {
+                  type: "OBJECT",
+                  properties: {
+                    private_clues: {
+                      type: "ARRAY",
+                      items: {
+                        type: "OBJECT",
+                        properties: {
+                          player_name: { type: "STRING" },
+                          clue: { type: "STRING" },
+                          is_misleading: { type: "BOOLEAN" },
+                        },
+                        required: ["player_name", "clue", "is_misleading"],
                       },
-                      required: ["title", "detail"],
+                    },
+                    global_clues: {
+                      type: "ARRAY",
+                      items: {
+                        type: "OBJECT",
+                        properties: {
+                          title: { type: "STRING" },
+                          detail: { type: "STRING" },
+                        },
+                        required: ["title", "detail"],
+                      },
                     },
                   },
+                  required: ["private_clues", "global_clues"],
                 },
-              }),
-            });
+              },
+            }),
+          });
 
-            if (polishRes.ok) {
-              const polishPayload = (await polishRes.json()) as {
-                candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+          if (polishRes.ok) {
+            const polishPayload = (await polishRes.json()) as {
+              candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+            };
+            const polishText = polishPayload.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (polishText) {
+              const polished = JSON.parse(polishText) as {
+                private_clues?: Array<{ player_name: string; clue: string; is_misleading: boolean }>;
+                global_clues?: Array<{ title: string; detail: string }>;
               };
-              const polishText = polishPayload.candidates?.[0]?.content?.parts?.[0]?.text;
-              if (polishText) {
-                const polishedGlobals = JSON.parse(polishText) as Array<{
-                  title: string;
-                  detail: string;
-                }>;
-                if (Array.isArray(polishedGlobals) && polishedGlobals.length >= 2) {
-                  parsed.global_clues = polishedGlobals.slice(0, 3);
-                }
+              if (Array.isArray(polished.global_clues) && polished.global_clues.length >= 2) {
+                parsed.global_clues = polished.global_clues.slice(0, 3);
+              }
+              if (
+                difficulty === "hard" &&
+                Array.isArray(polished.private_clues) &&
+                polished.private_clues.length === players.length
+              ) {
+                parsed.private_clues = polished.private_clues;
               }
             }
-          } catch {
-            // Keep original if polish fails
           }
+        } catch {
+          // Keep original if polish fails
         }
       }
 
