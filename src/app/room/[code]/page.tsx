@@ -10,6 +10,7 @@ import { GameTabsView } from "@/components/room/GameTabsView";
 import { HostPanel } from "@/components/room/HostPanel";
 import { LobbyView } from "@/components/room/LobbyView";
 import { RevealSection } from "@/components/room/RevealSection";
+import { VoiceChannel } from "@/components/room/VoiceChannel";
 import { VotingSection } from "@/components/room/VotingSection";
 import { useLanguage } from "@/lib/i18n";
 import type {
@@ -373,6 +374,11 @@ export default function RoomPage() {
 
           <TimerDisplay gameEndsAt={room.game_ends_at} />
         </header>
+
+        <VoiceChannel
+          roomCode={room.code}
+          displayName={me ? me.name : isHost ? "Host" : "Guest"}
+        />
 
         {error && (
           <div className="mb-5 rounded-2xl border border-rose-500/30 bg-rose-950/50 px-4 py-3 text-sm text-rose-200">
