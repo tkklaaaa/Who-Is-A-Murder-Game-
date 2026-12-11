@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
+  deletePlayerById,
   getRoomByCode,
   listPlayersByRoomId,
   updatePlayerById,
@@ -11,6 +12,7 @@ import { GAME_STATUSES } from "@/lib/types";
 const PhaseSchema = z.object({
   status: z.enum(GAME_STATUSES).optional(),
   reset_scores: z.boolean().optional(),
+  kick_player_id: z.string().uuid().optional(),
 });
 
 export async function POST(
@@ -30,7 +32,20 @@ export async function POST(
     }
 
     const body = await request.json();
-    const { status, reset_scores } = PhaseSchema.parse(body);
+    const { status, reset_scores, kick_player_id } = PhaseSchema.parse(body);
+
+    if (kick_player_id) {
+      if (room.status !== "LOBBY") {
+        return NextResponse.json(
+          { error: "ลบผู้เล่นได้เฉพาะตอนอยู่ใน Lobby เท่านั้น" },
+          { status: 400 }
+        );
+      }
+      await deletePlayerById(kick_player_id);
+      if (!status && !reset_scores) {
+        return NextResponse.json({ ok: true, kicked: kick_player_id });
+      }
+    }
 
     if (reset_scores) {
       const players = await listPlayersByRoomId(room.id);

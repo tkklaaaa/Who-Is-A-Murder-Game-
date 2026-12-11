@@ -179,3 +179,14 @@ export async function updatePlayerById(
   store.players.set(playerId, updated);
   return updated;
 }
+
+export async function deletePlayerById(playerId: string): Promise<void> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { error } = await sb.from("players").delete().eq("id", playerId);
+    if (error) throw new Error(error.message);
+    return;
+  }
+
+  getMemoryStore().players.delete(playerId);
+}

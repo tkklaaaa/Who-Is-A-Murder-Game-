@@ -193,6 +193,25 @@ export default function RoomPage() {
     await fetchState();
   }
 
+  async function handleKickPlayer(playerId: string) {
+    if (!hostToken) return;
+    setError(null);
+    const res = await fetch(`/api/rooms/${code}/phase`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-host-token": hostToken,
+      },
+      body: JSON.stringify({ kick_player_id: playerId }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error || "Failed to remove player");
+      return;
+    }
+    await fetchState();
+  }
+
   async function handleResetScores() {
     if (!hostToken) return;
     setError(null);
@@ -242,6 +261,25 @@ export default function RoomPage() {
     await fetchState();
   }
 
+  async function handleKickPlayer(playerId: string) {
+    if (!hostToken) return;
+    setError(null);
+    const res = await fetch(`/api/rooms/${code}/phase`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-host-token": hostToken,
+      },
+      body: JSON.stringify({ kick_player_id: playerId }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error || "Failed to remove player");
+      return;
+    }
+    await fetchState();
+  }
+
   async function handleUpdateCharacter(payload: {
     name: string;
     role: string;
@@ -261,6 +299,25 @@ export default function RoomPage() {
     if (!res.ok) {
       setError(data.error || "Failed to update character");
       throw new Error(data.error || "Failed to update character");
+    }
+    await fetchState();
+  }
+
+  async function handleKickPlayer(playerId: string) {
+    if (!hostToken) return;
+    setError(null);
+    const res = await fetch(`/api/rooms/${code}/phase`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-host-token": hostToken,
+      },
+      body: JSON.stringify({ kick_player_id: playerId }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error || "Failed to remove player");
+      return;
     }
     await fetchState();
   }
@@ -349,9 +406,11 @@ export default function RoomPage() {
           <LobbyView
             room={room}
             me={me}
+            isHost={isHost}
             joining={joining}
             onJoin={handleJoin}
             onUpdateCharacter={handleUpdateCharacter}
+            onKickPlayer={handleKickPlayer}
           />
         )}
 

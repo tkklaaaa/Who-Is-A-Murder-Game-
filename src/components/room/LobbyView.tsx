@@ -1,24 +1,28 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Pencil, Users } from "lucide-react";
+import { CheckCircle2, Pencil, Trash2, Users } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import type { PlayerPrivateView, PublicRoomView } from "@/lib/types";
 
 interface LobbyViewProps {
   room: PublicRoomView;
   me: PlayerPrivateView | null;
+  isHost: boolean;
   joining: boolean;
   onJoin: (payload: { name: string; role: string; item: string }) => Promise<void>;
   onUpdateCharacter: (payload: { name: string; role: string; item: string }) => Promise<void>;
+  onKickPlayer: (playerId: string) => Promise<void>;
 }
 
 export function LobbyView({
   room,
   me,
+  isHost,
   joining,
   onJoin,
   onUpdateCharacter,
+  onKickPlayer,
 }: LobbyViewProps) {
   const { t } = useLanguage();
   const [name, setName] = useState("");
@@ -222,6 +226,17 @@ export function LobbyView({
                   <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-0.5 text-xs text-amber-200">
                     {p.item}
                   </span>
+                  {isHost && (
+                    <button
+                      type="button"
+                      onClick={() => onKickPlayer(p.id)}
+                      title={t.kickPlayerLabel}
+                      aria-label={t.kickPlayerLabel}
+                      className="rounded-lg border border-rose-500/20 bg-rose-500/10 p-1.5 text-rose-400 transition hover:bg-rose-500/25"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
               </li>
             ))}

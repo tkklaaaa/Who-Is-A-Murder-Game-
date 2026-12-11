@@ -150,6 +150,7 @@ const TRANSLATIONS = {
     tapRoleBox: "แตะเพื่อเปิดดูบทบาท (ฆาตกร / ผู้บริสุทธิ์)",
     tapClueBox: "แตะเพื่อเปิดดูคำใบ้ส่วนตัวของคุณ",
     youBadge: "คุณ",
+    kickPlayerLabel: "ลบออกจากห้อง",
   },
   en: {
     home: "Home",
@@ -295,6 +296,7 @@ const TRANSLATIONS = {
     tapRoleBox: "Tap to reveal your role (Murderer / Innocent)",
     tapClueBox: "Tap to reveal your private clue",
     youBadge: "You",
+    kickPlayerLabel: "Remove player",
   },
   zh: {
     home: "首页",
@@ -439,6 +441,7 @@ const TRANSLATIONS = {
     tapRoleBox: "点击查看身份（凶手 / 平民）",
     tapClueBox: "点击查看你的个人线索",
     youBadge: "你",
+    kickPlayerLabel: "移出房间",
   },
 } as const;
 
