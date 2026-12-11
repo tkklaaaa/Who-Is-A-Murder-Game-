@@ -298,7 +298,29 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
       channelRef.current = channel;
 
       channel
-        .on("presence", { event: "sync" }, syncPresenceState)
+        .on("presence", { event: "sync" }, () => {
+          syncPresenceState();
+          // Auto-connect to any peer in presence missing a peer connection (glare-free deterministic rule)
+          const state = channel.presenceState<VoicePeerState>();
+          for (const entries of Object.values(state)) {
+            const peer = entries[entries.length - 1];
+            if (!peer?.peerId || peer.peerId === myPeerIdRef.current) continue;
+            if (!pcsRef.current.has(peer.peerId) && myPeerIdRef.current > peer.peerId) {
+              const pc = createPeerConnection(peer.peerId);
+              pc.createOffer()
+                .then((offer) => pc.setLocalDescription(offer).then(() => offer))
+                .then((offer) => {
+                  channel.send({
+                    type: "broadcast",
+                    event: "offer",
+                    payload: { from: myPeerIdRef.current, to: peer.peerId, sdp: offer },
+                  });
+                })
+                .catch(() => {});
+            }
+          }
+        })
+        .on("presence", { event: "join" }, syncPresenceState)
         .on("presence", { event: "leave" }, ({ key }) => {
           if (key) cleanupPeer(key);
           syncPresenceState();
@@ -306,6 +328,7 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
         .on("broadcast", { event: "peer-joined" }, async ({ payload }) => {
           const remoteId = payload?.from as string | undefined;
           if (!remoteId || remoteId === myPeerIdRef.current) return;
+          if (pcsRef.current.has(remoteId)) return;
           const pc = createPeerConnection(remoteId);
           const offer = await pc.createOffer();
           await pc.setLocalDescription(offer);
@@ -419,10 +442,10 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
             <Radio className={`h-4 w-4 ${status === "connected" ? "animate-pulse" : ""}`} />
           </span>
           <div>
-            <div className="flex items-center gap-2 text-sm font-bold text-white">
+            <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-white">
               <span>{t.voiceTitle}</span>
               {status === "connected" && (
-                <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                <span className="shrink-0 whitespace-nowrap rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
                   {peers.length} {t.voiceOnlineCount}
                 </span>
               )}
