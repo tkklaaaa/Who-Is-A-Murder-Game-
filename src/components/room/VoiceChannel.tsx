@@ -64,6 +64,7 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
   const [remoteStreams, setRemoteStreams] = useState<Record<string, MediaStream>>({});
   const [voiceError, setVoiceError] = useState<string | null>(null);
 
+  const statusRef = useRef<"idle" | "connecting" | "connected">("idle");
   const myPeerIdRef = useRef<string>("");
   const displayNameRef = useRef<string>(displayName);
   const supabaseRef = useRef<SupabaseClient | null>(null);
@@ -82,6 +83,10 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
   useEffect(() => {
     displayNameRef.current = displayName;
   }, [displayName]);
+
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
 
   const flushPeersToState = useCallback(() => {
     const list = Array.from(peersMapRef.current.values())
@@ -110,7 +115,7 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
   const broadcastSelfState = useCallback(
     (overrides?: Partial<VoicePeerState>) => {
       const ch = channelRef.current;
-      if (!ch || !myPeerIdRef.current) return;
+      if (!ch || !myPeerIdRef.current || statusRef.current !== "connected") return;
       const payload = getMyPayload(overrides);
       peersMapRef.current.set(payload.peerId, { ...payload, lastSeen: Date.now() });
       flushPeersToState();
@@ -197,7 +202,14 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
   const initiateOfferIfNeeded = useCallback(
     async (remoteId: string) => {
       const ch = channelRef.current;
-      if (!ch || !myPeerIdRef.current || remoteId === myPeerIdRef.current) return;
+      if (
+        !ch ||
+        statusRef.current !== "connected" ||
+        !myPeerIdRef.current ||
+        remoteId === myPeerIdRef.current
+      ) {
+        return;
+      }
       const existing = pcsRef.current.get(remoteId);
       if (
         existing &&
@@ -238,21 +250,188 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
     }
   }, []);
 
+  // Always-on passive listener so everyone in the room sees who is in voice even before joining
+  useEffect(() => {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!url || !anonKey || url.includes("your-project")) return;
+
+    const sb = createClient(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      realtime: { params: { eventsPerSecond: 20 } },
+    });
+    supabaseRef.current = sb;
+
+    const normalizedCode = roomCode.trim().toUpperCase();
+    const channel = sb.channel(`voice:${normalizedCode}`, {
+      config: {
+        broadcast: { self: false },
+      },
+    });
+    channelRef.current = channel;
+
+    channel
+      .on("broadcast", { event: "peer-state" }, ({ payload }) => {
+        const p = payload as VoicePeerState | undefined;
+        if (!p?.peerId || p.peerId === myPeerIdRef.current) return;
+        const isNew = !peersMapRef.current.has(p.peerId);
+        peersMapRef.current.set(p.peerId, { ...p, lastSeen: Date.now() });
+        flushPeersToState();
+        if (statusRef.current === "connected") {
+          if (isNew) {
+            broadcastSelfState();
+          }
+          initiateOfferIfNeeded(p.peerId);
+        }
+      })
+      .on("broadcast", { event: "peer-leave" }, ({ payload }) => {
+        const peerId = payload?.peerId as string | undefined;
+        if (peerId && peerId !== myPeerIdRef.current) {
+          cleanupPeer(peerId, true);
+        }
+      })
+      .on("broadcast", { event: "offer" }, async ({ payload }) => {
+        if (
+          statusRef.current !== "connected" ||
+          payload?.to !== myPeerIdRef.current ||
+          !payload?.from ||
+          !payload?.sdp
+        ) {
+          return;
+        }
+        const remoteId = payload.from as string;
+        const pc = createPeerConnection(remoteId);
+        await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+        await flushPendingIce(remoteId, pc);
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        channel.send({
+          type: "broadcast",
+          event: "answer",
+          payload: { from: myPeerIdRef.current, to: remoteId, sdp: answer },
+        });
+      })
+      .on("broadcast", { event: "answer" }, async ({ payload }) => {
+        if (
+          statusRef.current !== "connected" ||
+          payload?.to !== myPeerIdRef.current ||
+          !payload?.from ||
+          !payload?.sdp
+        ) {
+          return;
+        }
+        const remoteId = payload.from as string;
+        const pc = pcsRef.current.get(remoteId);
+        if (!pc) return;
+        await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+        await flushPendingIce(remoteId, pc);
+      })
+      .on("broadcast", { event: "ice" }, async ({ payload }) => {
+        if (
+          statusRef.current !== "connected" ||
+          payload?.to !== myPeerIdRef.current ||
+          !payload?.from ||
+          !payload?.candidate
+        ) {
+          return;
+        }
+        const remoteId = payload.from as string;
+        const pc = pcsRef.current.get(remoteId);
+        if (pc && pc.remoteDescription) {
+          try {
+            await pc.addIceCandidate(new RTCIceCandidate(payload.candidate));
+          } catch {
+            // ignore
+          }
+        } else {
+          const list = pendingIceRef.current.get(remoteId) ?? [];
+          list.push(payload.candidate);
+          pendingIceRef.current.set(remoteId, list);
+        }
+      });
+
+    channel.subscribe();
+
+    // Always-on 3s timer: prune stale peers & broadcast self if currently in call
+    heartbeatTimerRef.current = setInterval(() => {
+      const now = Date.now();
+      let changed = false;
+      for (const [id, peer] of peersMapRef.current.entries()) {
+        if (id !== myPeerIdRef.current && now - peer.lastSeen > 10_000) {
+          cleanupPeer(id, false);
+          peersMapRef.current.delete(id);
+          changed = true;
+        }
+      }
+      if (changed) flushPeersToState();
+
+      if (statusRef.current === "connected") {
+        broadcastSelfState();
+        for (const id of peersMapRef.current.keys()) {
+          if (id !== myPeerIdRef.current) {
+            initiateOfferIfNeeded(id);
+          }
+        }
+      }
+    }, 3000);
+
+    return () => {
+      if (heartbeatTimerRef.current) {
+        clearInterval(heartbeatTimerRef.current);
+        heartbeatTimerRef.current = null;
+      }
+      if (vadTimerRef.current) {
+        clearInterval(vadTimerRef.current);
+        vadTimerRef.current = null;
+      }
+      if (audioCtxRef.current) {
+        audioCtxRef.current.close().catch(() => {});
+        audioCtxRef.current = null;
+      }
+      if (channelRef.current && myPeerIdRef.current) {
+        channelRef.current.send({
+          type: "broadcast",
+          event: "peer-leave",
+          payload: { peerId: myPeerIdRef.current },
+        });
+      }
+      for (const pc of pcsRef.current.values()) {
+        pc.close();
+      }
+      pcsRef.current.clear();
+      pendingIceRef.current.clear();
+      peersMapRef.current.clear();
+      if (localStreamRef.current) {
+        for (const track of localStreamRef.current.getTracks()) {
+          track.stop();
+        }
+        localStreamRef.current = null;
+      }
+      sb.removeChannel(channel);
+      channelRef.current = null;
+    };
+  }, [
+    roomCode,
+    broadcastSelfState,
+    cleanupPeer,
+    createPeerConnection,
+    flushPeersToState,
+    flushPendingIce,
+    initiateOfferIfNeeded,
+  ]);
+
   const leaveVoice = useCallback(() => {
-    if (channelRef.current && myPeerIdRef.current) {
+    const leavingId = myPeerIdRef.current;
+    if (channelRef.current && leavingId) {
       channelRef.current.send({
         type: "broadcast",
         event: "peer-leave",
-        payload: { peerId: myPeerIdRef.current },
+        payload: { peerId: leavingId },
       });
     }
     if (vadTimerRef.current) {
       clearInterval(vadTimerRef.current);
       vadTimerRef.current = null;
-    }
-    if (heartbeatTimerRef.current) {
-      clearInterval(heartbeatTimerRef.current);
-      heartbeatTimerRef.current = null;
     }
     if (audioCtxRef.current) {
       audioCtxRef.current.close().catch(() => {});
@@ -263,7 +442,6 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
     }
     pcsRef.current.clear();
     pendingIceRef.current.clear();
-    peersMapRef.current.clear();
 
     if (localStreamRef.current) {
       for (const track of localStreamRef.current.getTracks()) {
@@ -271,26 +449,22 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
       }
       localStreamRef.current = null;
     }
-    if (channelRef.current && supabaseRef.current) {
-      supabaseRef.current.removeChannel(channelRef.current);
-      channelRef.current = null;
+
+    if (leavingId) {
+      peersMapRef.current.delete(leavingId);
+      myPeerIdRef.current = "";
     }
 
     speakingRef.current = false;
     mutedRef.current = false;
     deafenedRef.current = false;
+    statusRef.current = "idle";
     setMuted(false);
     setDeafened(false);
-    setPeers([]);
     setRemoteStreams({});
     setStatus("idle");
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      leaveVoice();
-    };
-  }, [leaveVoice]);
+    flushPeersToState();
+  }, [flushPeersToState]);
 
   useEffect(() => {
     if (status === "connected") {
@@ -300,14 +474,13 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
 
   async function joinVoice() {
     setVoiceError(null);
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (!url || !anonKey || url.includes("your-project")) {
+    if (!channelRef.current) {
       setVoiceError(t.voiceConfigError);
       return;
     }
 
     setStatus("connecting");
+    statusRef.current = "connecting";
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
@@ -319,6 +492,8 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
       });
       localStreamRef.current = stream;
       myPeerIdRef.current = crypto.randomUUID();
+      statusRef.current = "connected";
+      setStatus("connected");
 
       // Local voice activity detector (Discord-style green ring)
       try {
@@ -361,104 +536,12 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
         // VAD is purely visual
       }
 
-      const sb = createClient(url, anonKey, {
-        auth: { persistSession: false, autoRefreshToken: false },
-        realtime: { params: { eventsPerSecond: 20 } },
-      });
-      supabaseRef.current = sb;
-
-      const normalizedCode = roomCode.trim().toUpperCase();
-      const channel = sb.channel(`voice:${normalizedCode}`, {
-        config: {
-          broadcast: { self: false },
-        },
-      });
-      channelRef.current = channel;
-
-      channel
-        .on("broadcast", { event: "peer-state" }, ({ payload }) => {
-          const p = payload as VoicePeerState | undefined;
-          if (!p?.peerId || p.peerId === myPeerIdRef.current) return;
-          const isNew = !peersMapRef.current.has(p.peerId);
-          peersMapRef.current.set(p.peerId, { ...p, lastSeen: Date.now() });
-          flushPeersToState();
-          // Immediately reply so the other peer sees us without waiting for heartbeat
-          if (isNew) {
-            broadcastSelfState();
-          }
-          initiateOfferIfNeeded(p.peerId);
-        })
-        .on("broadcast", { event: "peer-leave" }, ({ payload }) => {
-          const peerId = payload?.peerId as string | undefined;
-          if (peerId && peerId !== myPeerIdRef.current) {
-            cleanupPeer(peerId, true);
-          }
-        })
-        .on("broadcast", { event: "offer" }, async ({ payload }) => {
-          if (payload?.to !== myPeerIdRef.current || !payload?.from || !payload?.sdp) return;
-          const remoteId = payload.from as string;
-          const pc = createPeerConnection(remoteId);
-          await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
-          await flushPendingIce(remoteId, pc);
-          const answer = await pc.createAnswer();
-          await pc.setLocalDescription(answer);
-          channel.send({
-            type: "broadcast",
-            event: "answer",
-            payload: { from: myPeerIdRef.current, to: remoteId, sdp: answer },
-          });
-        })
-        .on("broadcast", { event: "answer" }, async ({ payload }) => {
-          if (payload?.to !== myPeerIdRef.current || !payload?.from || !payload?.sdp) return;
-          const remoteId = payload.from as string;
-          const pc = pcsRef.current.get(remoteId);
-          if (!pc) return;
-          await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
-          await flushPendingIce(remoteId, pc);
-        })
-        .on("broadcast", { event: "ice" }, async ({ payload }) => {
-          if (payload?.to !== myPeerIdRef.current || !payload?.from || !payload?.candidate) return;
-          const remoteId = payload.from as string;
-          const pc = pcsRef.current.get(remoteId);
-          if (pc && pc.remoteDescription) {
-            try {
-              await pc.addIceCandidate(new RTCIceCandidate(payload.candidate));
-            } catch {
-              // ignore
-            }
-          } else {
-            const list = pendingIceRef.current.get(remoteId) ?? [];
-            list.push(payload.candidate);
-            pendingIceRef.current.set(remoteId, list);
-          }
-        });
-
-      channel.subscribe((state) => {
-        if (state === "SUBSCRIBED") {
-          setStatus("connected");
-          broadcastSelfState({ muted: false, deafened: false, speaking: false });
-
-          // Heartbeat every 3s: announce self & prune disconnected peers (>10s silent)
-          heartbeatTimerRef.current = setInterval(() => {
-            const now = Date.now();
-            let changed = false;
-            for (const [id, peer] of peersMapRef.current.entries()) {
-              if (id !== myPeerIdRef.current && now - peer.lastSeen > 10_000) {
-                cleanupPeer(id, false);
-                peersMapRef.current.delete(id);
-                changed = true;
-              }
-            }
-            if (changed) flushPeersToState();
-            broadcastSelfState();
-            for (const id of peersMapRef.current.keys()) {
-              if (id !== myPeerIdRef.current) {
-                initiateOfferIfNeeded(id);
-              }
-            }
-          }, 3000);
+      broadcastSelfState({ muted: false, deafened: false, speaking: false });
+      for (const id of peersMapRef.current.keys()) {
+        if (id !== myPeerIdRef.current) {
+          initiateOfferIfNeeded(id);
         }
-      });
+      }
     } catch {
       leaveVoice();
       setVoiceError(t.voiceMicError);
@@ -505,17 +588,21 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
         <div className="flex items-center gap-2.5">
           <span
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl border ${
-              status === "connected"
+              status === "connected" || peers.length > 0
                 ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
                 : "border-indigo-400/30 bg-indigo-500/15 text-indigo-300"
             }`}
           >
-            <Radio className={`h-4 w-4 ${status === "connected" ? "animate-pulse" : ""}`} />
+            <Radio
+              className={`h-4 w-4 ${
+                status === "connected" || peers.length > 0 ? "animate-pulse" : ""
+              }`}
+            />
           </span>
           <div>
             <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-white">
               <span>{t.voiceTitle}</span>
-              {status === "connected" && (
+              {peers.length > 0 && (
                 <span className="shrink-0 whitespace-nowrap rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
                   {peers.length} {t.voiceOnlineCount}
                 </span>
@@ -594,10 +681,11 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
         </div>
       )}
 
-      {status === "connected" && peers.length > 0 && (
+      {/* Always show people currently in the voice channel, Discord-style */}
+      {peers.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2 border-t border-white/10 pt-3">
           {peers.map((p) => {
-            const isMe = p.peerId === myPeerIdRef.current;
+            const isMe = Boolean(myPeerIdRef.current && p.peerId === myPeerIdRef.current);
             const hasAudio = Boolean(remoteStreams[p.peerId]);
             return (
               <div
@@ -623,7 +711,9 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
                     {t.youBadge}
                   </span>
                 )}
-                {!isMe && hasAudio && <Volume2 className="h-3 w-3 text-emerald-400" />}
+                {!isMe && status === "connected" && hasAudio && (
+                  <Volume2 className="h-3 w-3 text-emerald-400" />
+                )}
                 {p.muted && <MicOff className="h-3 w-3 text-rose-400" />}
                 {p.deafened && <HeadphoneOff className="h-3 w-3 text-amber-400" />}
               </div>
