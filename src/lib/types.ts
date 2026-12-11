@@ -157,9 +157,9 @@ export interface PublicRoomView {
   phase_ends_at: string | null;
   game_ends_at: string | null;
   players: PublicPlayerView[];
-  victim: PublicCaseData["victim"] | null;
-  timeline: PublicCaseData["timeline"];
-  global_clues: PublicCaseData["global_clues"];
+  victim: GeneratedCase["victim"] | null;
+  timeline: GeneratedCase["timeline"];
+  global_clues: GeneratedCase["global_clues"];
   solution: SolutionData | null;
   storage_mode: "supabase" | "memory";
   lan_ip?: string | null;

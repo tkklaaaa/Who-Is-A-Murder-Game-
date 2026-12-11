@@ -80,7 +80,9 @@ export async function POST(
         phase_started_at: null,
         phase_ends_at: null,
         game_ends_at: null,
-        public_case: null,
+        public_case: room.public_case?.public_profiles
+          ? { public_profiles: room.public_case.public_profiles }
+          : null,
         solution: null,
       });
     } else if (status === "REVEAL" && room.status !== "REVEAL") {

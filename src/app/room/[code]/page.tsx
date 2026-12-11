@@ -90,7 +90,12 @@ export default function RoomPage() {
     return () => clearInterval(id);
   }, [fetchState]);
 
-  async function handleJoin(payload: { name: string; role: string; item: string }) {
+  async function handleJoin(payload: {
+    name: string;
+    role: string;
+    item: string;
+    personality: string;
+  }) {
     setError(null);
     setJoining(true);
     try {
@@ -247,6 +252,7 @@ export default function RoomPage() {
     name: string;
     role: string;
     item: string;
+    personality: string;
   }) {
     if (!playerToken) return;
     setError(null);

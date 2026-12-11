@@ -154,7 +154,8 @@ function buildPrompt(
   difficulty: GameDifficulty,
   players: PlayerRecord[],
   murderers: PlayerRecord[],
-  language: GameLanguage
+  language: GameLanguage,
+  customPersonalities: Record<string, string> = {}
 ): string {
   const langInstruction =
     language === "en"
@@ -164,11 +165,15 @@ function buildPrompt(
       : "ภาษาไทยที่เป็นธรรมชาติ อ่านสนุก เข้มข้นเหมือนบทละครสืบสวน (Script Murder)";
 
   const playersJson = JSON.stringify(
-    players.map((p) => ({
-      name: p.name,
-      role: p.role,
-      item: p.item,
-    })),
+    players.map((p) => {
+      const customPers = customPersonalities[p.name.trim().toLowerCase()];
+      return {
+        name: p.name,
+        role: p.role,
+        item: p.item,
+        ...(customPers ? { public_personality: customPers } : {}),
+      };
+    }),
     null,
     2
   );
@@ -203,7 +208,7 @@ ${playersJson}
    - จำนวนเหตุการณ์: ง่าย 7-9 ข้อ / กลาง 11-14 ข้อ / ยาก 14-18 ข้อ
    - **ห้าม**เขียนฉากฆาตกรรม ฉากอุบัติเหตุที่ทำให้ตาย คำว่า "ทำทีเป็น..." และห้ามเฉลยหรือชี้เป้าฆาตกรใน timeline เด็ดขาด
 4. **สร้าง player_dossiers ให้ผู้เล่นทุกคน (player_name ตรงกับรายชื่อเป๊ะๆ) คนละ 5 ชั้น**:
-   - public_personality: บุคลิกภายนอกที่ทุกคนรู้ (1 ประโยค)
+   - public_personality: บุคลิกภายนอกที่ทุกคนรู้ (1 ประโยค — **ถ้าผู้เล่นกำหนด public_personality มาในรายชื่อข้างบน ให้ใช้บุคลิกนั้นเป็นหลักและแต่งเรื่องให้สอดคล้อง**)
    - secret_personality: บุคลิกลับและแรงจูงใจด้านมืดที่เห็นได้คนเดียว (ทำไมถึงเกลียด/อยากให้ผู้ตายตาย หรือความลับที่ไม่อยากให้ใครรู้ — **ทุกคนต้องมีด้านมืด**)
    - initial_testimony: คำให้การเปิดเกม (2-3 ประโยค: อ้างว่าตัวเองอยู่ที่ไหน ทำอะไร เห็นใครคุยกับใคร หรือของอะไรหายไป)
    - late_testimony: คำให้การที่ให้ภายหลังกลางเกม (2-3 ประโยค: ความจริงที่เพิ่งยอมรับหรือเพิ่งนึกออก เช่น ใครมาขอยืมของ, ตอนไฟดับเห็นใครไม่อยู่ในห้อง, เห็นใครแอบร้องไห้/ซ่อนของ) — **ต้องเป็นจิ๊กซอว์ที่เอาไปชนกับคำให้การคนอื่นได้**
@@ -719,7 +724,8 @@ export async function generateCaseWithAI(
   difficulty: GameDifficulty,
   players: PlayerRecord[],
   murderers: PlayerRecord[],
-  language: GameLanguage = "th"
+  language: GameLanguage = "th",
+  customPersonalities: Record<string, string> = {}
 ): Promise<{ generated: GeneratedCase; source: "gemini" | "fallback" }> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || apiKey.includes("your-gemini-api-key")) {
@@ -732,7 +738,15 @@ export async function generateCaseWithAI(
   const murderer = murderers[0];
   const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-  const prompt = buildPrompt(location, tone, difficulty, players, murderers, language);
+  const prompt = buildPrompt(
+    location,
+    tone,
+    difficulty,
+    players,
+    murderers,
+    language,
+    customPersonalities
+  );
 
   const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
   let lastError: Error | null = null;

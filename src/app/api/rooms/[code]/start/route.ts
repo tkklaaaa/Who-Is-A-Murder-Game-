@@ -46,6 +46,11 @@ export async function POST(
     const murderers = shuffled.slice(0, requestedMurderers);
     const murdererIds = new Set(murderers.map((m) => m.id));
 
+    const customPersonalities: Record<string, string> = {};
+    for (const prof of room.public_case?.public_profiles ?? []) {
+      customPersonalities[prof.player_name.trim().toLowerCase()] = prof.public_personality;
+    }
+
     try {
       const { generated, source } = await generateCaseWithAI(
         room.location,
@@ -53,7 +58,8 @@ export async function POST(
         room.difficulty ?? "medium",
         players,
         murderers,
-        language
+        language,
+        customPersonalities
       );
 
       await Promise.all(

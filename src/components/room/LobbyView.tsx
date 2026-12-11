@@ -10,8 +10,18 @@ interface LobbyViewProps {
   me: PlayerPrivateView | null;
   isHost: boolean;
   joining: boolean;
-  onJoin: (payload: { name: string; role: string; item: string }) => Promise<void>;
-  onUpdateCharacter: (payload: { name: string; role: string; item: string }) => Promise<void>;
+  onJoin: (payload: {
+    name: string;
+    role: string;
+    item: string;
+    personality: string;
+  }) => Promise<void>;
+  onUpdateCharacter: (payload: {
+    name: string;
+    role: string;
+    item: string;
+    personality: string;
+  }) => Promise<void>;
   onKickPlayer: (playerId: string) => Promise<void>;
 }
 
@@ -28,16 +38,22 @@ export function LobbyView({
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
   const [item, setItem] = useState("");
+  const [personality, setPersonality] = useState("");
 
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState("");
   const [editRole, setEditRole] = useState("");
   const [editItem, setEditItem] = useState("");
+  const [editPersonality, setEditPersonality] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
+
+  const myPublicProfile = me
+    ? room.players.find((p) => p.id === me.id)?.public_personality ?? ""
+    : "";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    await onJoin({ name, role, item });
+    await onJoin({ name, role, item, personality });
   }
 
   function startEditing() {
@@ -45,6 +61,7 @@ export function LobbyView({
     setEditName(me.name);
     setEditRole(me.role);
     setEditItem(me.item);
+    setEditPersonality(myPublicProfile);
     setEditing(true);
   }
 
@@ -52,7 +69,12 @@ export function LobbyView({
     e.preventDefault();
     setSavingEdit(true);
     try {
-      await onUpdateCharacter({ name: editName, role: editRole, item: editItem });
+      await onUpdateCharacter({
+        name: editName,
+        role: editRole,
+        item: editItem,
+        personality: editPersonality,
+      });
       setEditing(false);
     } finally {
       setSavingEdit(false);
@@ -101,6 +123,17 @@ export function LobbyView({
                 value={item}
                 onChange={(e) => setItem(e.target.value)}
                 placeholder={t.charItemPlaceholder}
+                className="w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 focus:border-emerald-500/60 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+                {t.charPersonalityLabel}
+              </label>
+              <input
+                value={personality}
+                onChange={(e) => setPersonality(e.target.value)}
+                placeholder={t.charPersonalityPlaceholder}
                 className="w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 focus:border-emerald-500/60 focus:outline-none"
               />
             </div>
@@ -153,6 +186,17 @@ export function LobbyView({
                 className="w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2 text-sm text-white focus:border-emerald-500/60 focus:outline-none"
               />
             </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-zinc-400">
+                {t.charPersonalityLabel}
+              </label>
+              <input
+                value={editPersonality}
+                onChange={(e) => setEditPersonality(e.target.value)}
+                placeholder={t.charPersonalityPlaceholder}
+                className="w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2 text-sm text-white placeholder-zinc-600 focus:border-emerald-500/60 focus:outline-none"
+              />
+            </div>
             <div className="flex gap-2 pt-1">
               <button
                 type="submit"
@@ -193,6 +237,11 @@ export function LobbyView({
           <p className="mt-1 text-sm text-zinc-300">
             {t.itemLabel} <span className="font-semibold text-amber-300">{me.item}</span>
           </p>
+          {myPublicProfile && (
+            <p className="mt-1 text-xs text-zinc-400">
+              {t.charPersonalityLabel}: <span className="text-zinc-200">{myPublicProfile}</span>
+            </p>
+          )}
           <p className="mt-4 text-xs text-zinc-400">{t.waitHostHint}</p>
         </div>
       )}
@@ -216,6 +265,11 @@ export function LobbyView({
                 <div>
                   <span className="font-semibold text-white">{p.name}</span>
                   <span className="ml-2 text-xs text-zinc-400">({p.role})</span>
+                  {p.public_personality && (
+                    <div className="mt-0.5 text-[11px] text-zinc-500">
+                      {p.public_personality}
+                    </div>
+                  )}
                 </div>
                 <div className="flex items-center gap-2">
                   {p.score > 0 && (
