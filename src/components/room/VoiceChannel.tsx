@@ -10,6 +10,7 @@ import {
   PhoneCall,
   PhoneOff,
   Radio,
+  Volume2,
 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 
@@ -21,6 +22,10 @@ interface VoicePeerState {
   speaking: boolean;
 }
 
+interface TrackedPeer extends VoicePeerState {
+  lastSeen: number;
+}
+
 interface VoiceChannelProps {
   roomCode: string;
   displayName: string;
@@ -30,6 +35,8 @@ const ICE_SERVERS: RTCIceServer[] = [
   { urls: "stun:stun.l.google.com:19302" },
   { urls: "stun:stun1.l.google.com:19302" },
   { urls: "stun:stun2.l.google.com:19302" },
+  { urls: "stun:stun3.l.google.com:19302" },
+  { urls: "stun:stun4.l.google.com:19302" },
 ];
 
 function RemoteAudio({ stream, deafened }: { stream: MediaStream; deafened: boolean }) {
@@ -58,59 +65,85 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
   const [voiceError, setVoiceError] = useState<string | null>(null);
 
   const myPeerIdRef = useRef<string>("");
+  const displayNameRef = useRef<string>(displayName);
   const supabaseRef = useRef<SupabaseClient | null>(null);
   const channelRef = useRef<RealtimeChannel | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
   const pcsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const pendingIceRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
+  const peersMapRef = useRef<Map<string, TrackedPeer>>(new Map());
   const audioCtxRef = useRef<AudioContext | null>(null);
   const vadTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const heartbeatTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const speakingRef = useRef(false);
   const mutedRef = useRef(false);
   const deafenedRef = useRef(false);
 
-  const syncPresenceState = useCallback(() => {
-    const ch = channelRef.current;
-    if (!ch) return;
-    const state = ch.presenceState<VoicePeerState>();
-    const list: VoicePeerState[] = [];
-    for (const entries of Object.values(state)) {
-      const latest = entries[entries.length - 1];
-      if (latest?.peerId) list.push(latest);
-    }
-    list.sort((a, b) => a.name.localeCompare(b.name));
+  useEffect(() => {
+    displayNameRef.current = displayName;
+  }, [displayName]);
+
+  const flushPeersToState = useCallback(() => {
+    const list = Array.from(peersMapRef.current.values())
+      .map(({ peerId, name, muted: m, deafened: d, speaking: s }) => ({
+        peerId,
+        name,
+        muted: m,
+        deafened: d,
+        speaking: s,
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
     setPeers(list);
   }, []);
 
-  const trackSelf = useCallback(
-    async (overrides?: Partial<VoicePeerState>) => {
-      const ch = channelRef.current;
-      if (!ch || !myPeerIdRef.current) return;
-      await ch.track({
-        peerId: myPeerIdRef.current,
-        name: displayName,
-        muted: overrides?.muted ?? mutedRef.current,
-        deafened: overrides?.deafened ?? deafenedRef.current,
-        speaking: overrides?.speaking ?? speakingRef.current,
-      });
-    },
-    [displayName]
+  const getMyPayload = useCallback(
+    (overrides?: Partial<VoicePeerState>): VoicePeerState => ({
+      peerId: myPeerIdRef.current,
+      name: displayNameRef.current,
+      muted: overrides?.muted ?? mutedRef.current,
+      deafened: overrides?.deafened ?? deafenedRef.current,
+      speaking: overrides?.speaking ?? speakingRef.current,
+    }),
+    []
   );
 
-  const cleanupPeer = useCallback((peerId: string) => {
-    const pc = pcsRef.current.get(peerId);
-    if (pc) {
-      pc.close();
-      pcsRef.current.delete(peerId);
-    }
-    pendingIceRef.current.delete(peerId);
-    setRemoteStreams((prev) => {
-      if (!(peerId in prev)) return prev;
-      const next = { ...prev };
-      delete next[peerId];
-      return next;
-    });
-  }, []);
+  const broadcastSelfState = useCallback(
+    (overrides?: Partial<VoicePeerState>) => {
+      const ch = channelRef.current;
+      if (!ch || !myPeerIdRef.current) return;
+      const payload = getMyPayload(overrides);
+      peersMapRef.current.set(payload.peerId, { ...payload, lastSeen: Date.now() });
+      flushPeersToState();
+      ch.send({
+        type: "broadcast",
+        event: "peer-state",
+        payload,
+      });
+    },
+    [flushPeersToState, getMyPayload]
+  );
+
+  const cleanupPeer = useCallback(
+    (peerId: string, removeFromList = false) => {
+      const pc = pcsRef.current.get(peerId);
+      if (pc) {
+        pc.close();
+        pcsRef.current.delete(peerId);
+      }
+      pendingIceRef.current.delete(peerId);
+      setRemoteStreams((prev) => {
+        if (!(peerId in prev)) return prev;
+        const next = { ...prev };
+        delete next[peerId];
+        return next;
+      });
+      if (removeFromList) {
+        peersMapRef.current.delete(peerId);
+        flushPeersToState();
+      }
+    },
+    [flushPeersToState]
+  );
 
   const createPeerConnection = useCallback(
     (remotePeerId: string): RTCPeerConnection => {
@@ -152,13 +185,44 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
 
       pc.onconnectionstatechange = () => {
         if (pc.connectionState === "failed" || pc.connectionState === "closed") {
-          cleanupPeer(remotePeerId);
+          cleanupPeer(remotePeerId, false);
         }
       };
 
       return pc;
     },
     [cleanupPeer]
+  );
+
+  const initiateOfferIfNeeded = useCallback(
+    async (remoteId: string) => {
+      const ch = channelRef.current;
+      if (!ch || !myPeerIdRef.current || remoteId === myPeerIdRef.current) return;
+      const existing = pcsRef.current.get(remoteId);
+      if (
+        existing &&
+        existing.connectionState !== "failed" &&
+        existing.connectionState !== "closed"
+      ) {
+        return;
+      }
+      // Deterministic glare-free rule: higher peerId sends the offer
+      if (myPeerIdRef.current < remoteId) return;
+
+      try {
+        const pc = createPeerConnection(remoteId);
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        ch.send({
+          type: "broadcast",
+          event: "offer",
+          payload: { from: myPeerIdRef.current, to: remoteId, sdp: offer },
+        });
+      } catch {
+        // retry on next heartbeat
+      }
+    },
+    [createPeerConnection]
   );
 
   const flushPendingIce = useCallback(async (remotePeerId: string, pc: RTCPeerConnection) => {
@@ -175,9 +239,20 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
   }, []);
 
   const leaveVoice = useCallback(() => {
+    if (channelRef.current && myPeerIdRef.current) {
+      channelRef.current.send({
+        type: "broadcast",
+        event: "peer-leave",
+        payload: { peerId: myPeerIdRef.current },
+      });
+    }
     if (vadTimerRef.current) {
       clearInterval(vadTimerRef.current);
       vadTimerRef.current = null;
+    }
+    if (heartbeatTimerRef.current) {
+      clearInterval(heartbeatTimerRef.current);
+      heartbeatTimerRef.current = null;
     }
     if (audioCtxRef.current) {
       audioCtxRef.current.close().catch(() => {});
@@ -188,6 +263,7 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
     }
     pcsRef.current.clear();
     pendingIceRef.current.clear();
+    peersMapRef.current.clear();
 
     if (localStreamRef.current) {
       for (const track of localStreamRef.current.getTracks()) {
@@ -216,12 +292,11 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
     };
   }, [leaveVoice]);
 
-  // Keep presence display name synced if player updates name in lobby
   useEffect(() => {
     if (status === "connected") {
-      trackSelf();
+      broadcastSelfState();
     }
-  }, [displayName, status, trackSelf]);
+  }, [displayName, status, broadcastSelfState]);
 
   async function joinVoice() {
     setVoiceError(null);
@@ -251,6 +326,9 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
           window.AudioContext ||
           (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
         const ctx = new AudioCtx();
+        if (ctx.state === "suspended") {
+          ctx.resume().catch(() => {});
+        }
         audioCtxRef.current = ctx;
         const source = ctx.createMediaStreamSource(stream);
         const analyser = ctx.createAnalyser();
@@ -262,7 +340,7 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
           if (mutedRef.current || deafenedRef.current) {
             if (speakingRef.current) {
               speakingRef.current = false;
-              trackSelf({ speaking: false });
+              broadcastSelfState({ speaking: false });
             }
             return;
           }
@@ -276,11 +354,11 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
           const nowSpeaking = rms > 0.03;
           if (nowSpeaking !== speakingRef.current) {
             speakingRef.current = nowSpeaking;
-            trackSelf({ speaking: nowSpeaking });
+            broadcastSelfState({ speaking: nowSpeaking });
           }
         }, 160);
       } catch {
-        // VAD is purely visual; continue without it if AudioContext fails
+        // VAD is purely visual
       }
 
       const sb = createClient(url, anonKey, {
@@ -289,54 +367,32 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
       });
       supabaseRef.current = sb;
 
-      const channel = sb.channel(`voice:${roomCode}`, {
+      const normalizedCode = roomCode.trim().toUpperCase();
+      const channel = sb.channel(`voice:${normalizedCode}`, {
         config: {
           broadcast: { self: false },
-          presence: { key: myPeerIdRef.current },
         },
       });
       channelRef.current = channel;
 
       channel
-        .on("presence", { event: "sync" }, () => {
-          syncPresenceState();
-          // Auto-connect to any peer in presence missing a peer connection (glare-free deterministic rule)
-          const state = channel.presenceState<VoicePeerState>();
-          for (const entries of Object.values(state)) {
-            const peer = entries[entries.length - 1];
-            if (!peer?.peerId || peer.peerId === myPeerIdRef.current) continue;
-            if (!pcsRef.current.has(peer.peerId) && myPeerIdRef.current > peer.peerId) {
-              const pc = createPeerConnection(peer.peerId);
-              pc.createOffer()
-                .then((offer) => pc.setLocalDescription(offer).then(() => offer))
-                .then((offer) => {
-                  channel.send({
-                    type: "broadcast",
-                    event: "offer",
-                    payload: { from: myPeerIdRef.current, to: peer.peerId, sdp: offer },
-                  });
-                })
-                .catch(() => {});
-            }
+        .on("broadcast", { event: "peer-state" }, ({ payload }) => {
+          const p = payload as VoicePeerState | undefined;
+          if (!p?.peerId || p.peerId === myPeerIdRef.current) return;
+          const isNew = !peersMapRef.current.has(p.peerId);
+          peersMapRef.current.set(p.peerId, { ...p, lastSeen: Date.now() });
+          flushPeersToState();
+          // Immediately reply so the other peer sees us without waiting for heartbeat
+          if (isNew) {
+            broadcastSelfState();
           }
+          initiateOfferIfNeeded(p.peerId);
         })
-        .on("presence", { event: "join" }, syncPresenceState)
-        .on("presence", { event: "leave" }, ({ key }) => {
-          if (key) cleanupPeer(key);
-          syncPresenceState();
-        })
-        .on("broadcast", { event: "peer-joined" }, async ({ payload }) => {
-          const remoteId = payload?.from as string | undefined;
-          if (!remoteId || remoteId === myPeerIdRef.current) return;
-          if (pcsRef.current.has(remoteId)) return;
-          const pc = createPeerConnection(remoteId);
-          const offer = await pc.createOffer();
-          await pc.setLocalDescription(offer);
-          channel.send({
-            type: "broadcast",
-            event: "offer",
-            payload: { from: myPeerIdRef.current, to: remoteId, sdp: offer },
-          });
+        .on("broadcast", { event: "peer-leave" }, ({ payload }) => {
+          const peerId = payload?.peerId as string | undefined;
+          if (peerId && peerId !== myPeerIdRef.current) {
+            cleanupPeer(peerId, true);
+          }
         })
         .on("broadcast", { event: "offer" }, async ({ payload }) => {
           if (payload?.to !== myPeerIdRef.current || !payload?.from || !payload?.sdp) return;
@@ -377,15 +433,30 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
           }
         });
 
-      channel.subscribe(async (state) => {
+      channel.subscribe((state) => {
         if (state === "SUBSCRIBED") {
           setStatus("connected");
-          await trackSelf({ muted: false, deafened: false, speaking: false });
-          channel.send({
-            type: "broadcast",
-            event: "peer-joined",
-            payload: { from: myPeerIdRef.current },
-          });
+          broadcastSelfState({ muted: false, deafened: false, speaking: false });
+
+          // Heartbeat every 3s: announce self & prune disconnected peers (>10s silent)
+          heartbeatTimerRef.current = setInterval(() => {
+            const now = Date.now();
+            let changed = false;
+            for (const [id, peer] of peersMapRef.current.entries()) {
+              if (id !== myPeerIdRef.current && now - peer.lastSeen > 10_000) {
+                cleanupPeer(id, false);
+                peersMapRef.current.delete(id);
+                changed = true;
+              }
+            }
+            if (changed) flushPeersToState();
+            broadcastSelfState();
+            for (const id of peersMapRef.current.keys()) {
+              if (id !== myPeerIdRef.current) {
+                initiateOfferIfNeeded(id);
+              }
+            }
+          }, 3000);
         }
       });
     } catch {
@@ -404,7 +475,7 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
       }
     }
     if (nextMuted) speakingRef.current = false;
-    trackSelf({ muted: nextMuted, speaking: nextMuted ? false : speakingRef.current });
+    broadcastSelfState({ muted: nextMuted, speaking: nextMuted ? false : speakingRef.current });
   }
 
   function toggleDeafen() {
@@ -421,7 +492,7 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
       }
       speakingRef.current = false;
     }
-    trackSelf({
+    broadcastSelfState({
       deafened: nextDeafened,
       muted: nextDeafened ? true : mutedRef.current,
       speaking: false,
@@ -433,7 +504,7 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <span
-            className={`flex h-9 w-9 items-center justify-center rounded-2xl border ${
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl border ${
               status === "connected"
                 ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
                 : "border-indigo-400/30 bg-indigo-500/15 text-indigo-300"
@@ -527,6 +598,7 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
         <div className="mt-3 flex flex-wrap gap-2 border-t border-white/10 pt-3">
           {peers.map((p) => {
             const isMe = p.peerId === myPeerIdRef.current;
+            const hasAudio = Boolean(remoteStreams[p.peerId]);
             return (
               <div
                 key={p.peerId}
@@ -551,6 +623,7 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
                     {t.youBadge}
                   </span>
                 )}
+                {!isMe && hasAudio && <Volume2 className="h-3 w-3 text-emerald-400" />}
                 {p.muted && <MicOff className="h-3 w-3 text-rose-400" />}
                 {p.deafened && <HeadphoneOff className="h-3 w-3 text-amber-400" />}
               </div>
