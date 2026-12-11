@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
-import type { GameDifficulty, GameStatus, GameTone } from "./types";
+import type { GameDifficulty, GameStatus, GameTone, PlayerGender } from "./types";
 
 export type Language = "th" | "en" | "zh";
 
@@ -86,6 +86,12 @@ const TRANSLATIONS = {
     charItemPlaceholder: "เช่น ไม้จี่หอย, อีโต้, ดาบปราบมาร",
     charPersonalityLabel: "บุคลิกสาธารณะ (ทุกคนเห็นร่วมกัน)",
     charPersonalityPlaceholder: "เช่น เงียบขรึม, ชอบนินทา, พูดตรง (เว้นว่างให้ AI คิดได้)",
+    charGenderLabel: "เพศ",
+    genders: {
+      male: "ชาย",
+      female: "หญิง",
+      other: "เพศที่ 3",
+    } as Record<PlayerGender, string>,
     joiningBtn: "กำลังเข้าร่วม...",
     joinRoomBtn: "เข้าร่วมห้อง",
     joinedTitle: "คุณอยู่ในห้องแล้ว",
@@ -247,6 +253,12 @@ const TRANSLATIONS = {
     charItemPlaceholder: "e.g. Cleaver, Fancy Mask, Flashlight",
     charPersonalityLabel: "Public Personality (Visible to All)",
     charPersonalityPlaceholder: "e.g. Quiet, Gossipy, Blunt (optional)",
+    charGenderLabel: "Gender",
+    genders: {
+      male: "Male",
+      female: "Female",
+      other: "LGBTQ+ / Other",
+    } as Record<PlayerGender, string>,
     joiningBtn: "Joining...",
     joinRoomBtn: "Join Room",
     joinedTitle: "You are in the room",
@@ -407,6 +419,12 @@ const TRANSLATIONS = {
     charItemPlaceholder: "例如：菜刀、面具、手电筒",
     charPersonalityLabel: "表面性格（全员可见）",
     charPersonalityPlaceholder: "例如：沉默寡言、爱八卦、直率（可留空由AI生成）",
+    charGenderLabel: "性别",
+    genders: {
+      male: "男",
+      female: "女",
+      other: "多元性别",
+    } as Record<PlayerGender, string>,
     joiningBtn: "正在加入...",
     joinRoomBtn: "加入房间",
     joinedTitle: "你已进入房间",

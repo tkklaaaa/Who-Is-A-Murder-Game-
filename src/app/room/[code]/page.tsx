@@ -16,6 +16,7 @@ import type {
   GameDifficulty,
   GameStatus,
   GameTone,
+  PlayerGender,
   PlayerPrivateView,
   PublicRoomView,
 } from "@/lib/types";
@@ -95,6 +96,7 @@ export default function RoomPage() {
     name: string;
     role: string;
     item: string;
+    gender: PlayerGender;
     personality: string;
   }) {
     setError(null);
@@ -254,6 +256,7 @@ export default function RoomPage() {
     name: string;
     role: string;
     item: string;
+    gender: PlayerGender;
     personality: string;
   }) {
     if (!playerToken) return;

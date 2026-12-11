@@ -7,7 +7,7 @@ import {
   updatePlayerById,
   updateRoomByCode,
 } from "@/lib/store";
-import { PlayerPrivateView } from "@/lib/types";
+import { PLAYER_GENDERS, PlayerPrivateView } from "@/lib/types";
 
 const PRIVATE_CLUE_VISIBLE_STATUSES = new Set([
   "PRIVATE_CLUES",
@@ -22,6 +22,7 @@ const PatchMeSchema = z.object({
   name: z.string().trim().min(1).max(30).optional(),
   role: z.string().trim().min(1).max(50).optional(),
   item: z.string().trim().min(1).max(50).optional(),
+  gender: z.enum(PLAYER_GENDERS).optional(),
   personality: z.string().trim().max(80).optional(),
 });
 
@@ -61,11 +62,16 @@ export async function GET(
       if (others.length > 0) coMurderers = others;
     }
 
+    const publicProfile = room.public_case?.public_profiles?.find(
+      (prof) => prof.player_name.trim().toLowerCase() === player.name.trim().toLowerCase()
+    );
+
     const view: PlayerPrivateView = {
       id: player.id,
       name: player.name,
       role: player.role,
       item: player.item,
+      gender: publicProfile?.gender,
       is_murderer: player.is_murderer,
       co_murderers: coMurderers,
       private_clue: showPrivateClue ? player.private_clue : null,
@@ -124,6 +130,7 @@ export async function PATCH(
       parsed.name !== undefined ||
       parsed.role !== undefined ||
       parsed.item !== undefined ||
+      parsed.gender !== undefined ||
       parsed.personality !== undefined;
 
     if (isUpdatingProfile) {
@@ -154,7 +161,11 @@ export async function PATCH(
       ...(parsed.item !== undefined ? { item: parsed.item } : {}),
     });
 
-    if (parsed.personality !== undefined || parsed.name !== undefined) {
+    if (
+      parsed.personality !== undefined ||
+      parsed.name !== undefined ||
+      parsed.gender !== undefined
+    ) {
       const existingProfiles = room.public_case?.public_profiles ?? [];
       const oldProfile = existingProfiles.find(
         (prof) => prof.player_name.toLowerCase() === player.name.toLowerCase()
@@ -164,15 +175,24 @@ export async function PATCH(
         parsed.personality !== undefined
           ? parsed.personality
           : oldProfile?.public_personality ?? "";
+      const nextGender = parsed.gender ?? oldProfile?.gender;
       const filtered = existingProfiles.filter(
         (prof) => prof.player_name.toLowerCase() !== player.name.toLowerCase()
       );
       await updateRoomByCode(code, {
         public_case: {
           ...(room.public_case ?? {}),
-          public_profiles: nextPersonality
-            ? [...filtered, { player_name: nextName, public_personality: nextPersonality }]
-            : filtered,
+          public_profiles:
+            nextPersonality || nextGender
+              ? [
+                  ...filtered,
+                  {
+                    player_name: nextName,
+                    public_personality: nextPersonality,
+                    ...(nextGender ? { gender: nextGender } : {}),
+                  },
+                ]
+              : filtered,
         },
       });
     }

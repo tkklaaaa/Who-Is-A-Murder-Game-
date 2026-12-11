@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { CheckCircle2, Pencil, Trash2, Users } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
-import type { PlayerPrivateView, PublicRoomView } from "@/lib/types";
+import { PLAYER_GENDERS, type PlayerGender, type PlayerPrivateView, type PublicRoomView } from "@/lib/types";
 
 interface LobbyViewProps {
   room: PublicRoomView;
@@ -14,12 +14,14 @@ interface LobbyViewProps {
     name: string;
     role: string;
     item: string;
+    gender: PlayerGender;
     personality: string;
   }) => Promise<void>;
   onUpdateCharacter: (payload: {
     name: string;
     role: string;
     item: string;
+    gender: PlayerGender;
     personality: string;
   }) => Promise<void>;
   onKickPlayer: (playerId: string) => Promise<void>;
@@ -38,22 +40,24 @@ export function LobbyView({
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
   const [item, setItem] = useState("");
+  const [gender, setGender] = useState<PlayerGender>("male");
   const [personality, setPersonality] = useState("");
 
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState("");
   const [editRole, setEditRole] = useState("");
   const [editItem, setEditItem] = useState("");
+  const [editGender, setEditGender] = useState<PlayerGender>("male");
   const [editPersonality, setEditPersonality] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
 
-  const myPublicProfile = me
-    ? room.players.find((p) => p.id === me.id)?.public_personality ?? ""
-    : "";
+  const myPlayerRow = me ? room.players.find((p) => p.id === me.id) : undefined;
+  const myPublicProfile = myPlayerRow?.public_personality ?? "";
+  const myGender = myPlayerRow?.gender ?? me?.gender;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    await onJoin({ name, role, item, personality });
+    await onJoin({ name, role, item, gender, personality });
   }
 
   function startEditing() {
@@ -61,6 +65,7 @@ export function LobbyView({
     setEditName(me.name);
     setEditRole(me.role);
     setEditItem(me.item);
+    setEditGender(myGender ?? "male");
     setEditPersonality(myPublicProfile);
     setEditing(true);
   }
@@ -73,6 +78,7 @@ export function LobbyView({
         name: editName,
         role: editRole,
         item: editItem,
+        gender: editGender,
         personality: editPersonality,
       });
       setEditing(false);
@@ -101,6 +107,27 @@ export function LobbyView({
                 placeholder={t.charNamePlaceholder}
                 className="w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 focus:border-emerald-500/60 focus:outline-none"
               />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+                {t.charGenderLabel}
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {PLAYER_GENDERS.map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => setGender(g)}
+                    className={`rounded-xl border py-2 text-xs font-medium transition ${
+                      gender === g
+                        ? "border-emerald-500/70 bg-emerald-500/15 text-emerald-200"
+                        : "border-white/10 bg-black/40 text-zinc-400 hover:text-zinc-200"
+                    }`}
+                  >
+                    {t.genders[g]}
+                  </button>
+                ))}
+              </div>
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-zinc-400">
@@ -163,6 +190,27 @@ export function LobbyView({
                 onChange={(e) => setEditName(e.target.value)}
                 className="w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2 text-sm text-white focus:border-emerald-500/60 focus:outline-none"
               />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-zinc-400">
+                {t.charGenderLabel}
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {PLAYER_GENDERS.map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => setEditGender(g)}
+                    className={`rounded-xl border py-1.5 text-xs font-medium transition ${
+                      editGender === g
+                        ? "border-emerald-500/70 bg-emerald-500/15 text-emerald-200"
+                        : "border-white/10 bg-black/40 text-zinc-400 hover:text-zinc-200"
+                    }`}
+                  >
+                    {t.genders[g]}
+                  </button>
+                ))}
+              </div>
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-zinc-400">
@@ -233,6 +281,11 @@ export function LobbyView({
           </div>
           <p className="text-sm text-zinc-300">
             {t.characterLabel} <span className="font-bold text-white">{me.name}</span> ({me.role})
+            {myGender && (
+              <span className="ml-2 rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[11px] text-zinc-300">
+                {t.genders[myGender]}
+              </span>
+            )}
           </p>
           <p className="mt-1 text-sm text-zinc-300">
             {t.itemLabel} <span className="font-semibold text-amber-300">{me.item}</span>
@@ -264,6 +317,11 @@ export function LobbyView({
               >
                 <div>
                   <span className="font-semibold text-white">{p.name}</span>
+                  {p.gender && (
+                    <span className="ml-1.5 rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] text-zinc-300">
+                      {t.genders[p.gender]}
+                    </span>
+                  )}
                   <span className="ml-2 text-xs text-zinc-400">({p.role})</span>
                   {p.public_personality && (
                     <div className="mt-0.5 text-[11px] text-zinc-500">

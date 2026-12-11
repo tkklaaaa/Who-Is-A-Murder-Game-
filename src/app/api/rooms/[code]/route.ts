@@ -60,6 +60,7 @@ export async function GET(
         name: p.name,
         role: p.role,
         item: p.item,
+        gender: profile?.gender,
         public_personality: profile?.public_personality,
         has_voted: Boolean(p.voted_for_id),
         score: p.score ?? 0,

@@ -47,8 +47,11 @@ export async function POST(
     const murdererIds = new Set(murderers.map((m) => m.id));
 
     const customPersonalities: Record<string, string> = {};
+    const customGenders: Record<string, "male" | "female" | "other"> = {};
     for (const prof of room.public_case?.public_profiles ?? []) {
-      customPersonalities[prof.player_name.trim().toLowerCase()] = prof.public_personality;
+      const key = prof.player_name.trim().toLowerCase();
+      if (prof.public_personality) customPersonalities[key] = prof.public_personality;
+      if (prof.gender) customGenders[key] = prof.gender;
     }
 
     try {
@@ -59,7 +62,8 @@ export async function POST(
         players,
         murderers,
         language,
-        customPersonalities
+        customPersonalities,
+        customGenders
       );
 
       await Promise.all(
@@ -91,10 +95,14 @@ export async function POST(
         now.getTime() + room.duration_minutes * 60 * 1000
       ).toISOString();
 
-      const publicProfiles = (generated.player_dossiers ?? []).map((d) => ({
-        player_name: d.player_name,
-        public_personality: d.public_personality,
-      }));
+      const publicProfiles = (generated.player_dossiers ?? []).map((d) => {
+        const g = customGenders[d.player_name.trim().toLowerCase()];
+        return {
+          player_name: d.player_name,
+          public_personality: d.public_personality,
+          ...(g ? { gender: g } : {}),
+        };
+      });
 
       await updateRoomByCode(code, {
         status: "BRIEFING",

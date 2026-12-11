@@ -23,6 +23,9 @@ export type GameDifficulty = (typeof GAME_DIFFICULTIES)[number];
 export const GAME_LANGUAGES = ["th", "en", "zh"] as const;
 export type GameLanguage = (typeof GAME_LANGUAGES)[number];
 
+export const PLAYER_GENDERS = ["male", "female", "other"] as const;
+export type PlayerGender = (typeof PLAYER_GENDERS)[number];
+
 export const CharacterDossierSchema = z.object({
   player_name: z.string(),
   public_personality: z.string(),
@@ -85,6 +88,7 @@ export type GeneratedCase = z.infer<typeof GeneratedCaseSchema>;
 export interface PublicProfile {
   player_name: string;
   public_personality: string;
+  gender?: PlayerGender;
 }
 
 export interface ChatMessage {
@@ -156,6 +160,7 @@ export interface PublicPlayerView {
   name: string;
   role: string;
   item: string;
+  gender?: PlayerGender;
   public_personality?: string;
   has_voted: boolean;
   score: number;
@@ -189,6 +194,7 @@ export interface PlayerPrivateView {
   name: string;
   role: string;
   item: string;
+  gender?: PlayerGender;
   is_murderer: boolean;
   co_murderers?: string[];
   private_clue: string | null;

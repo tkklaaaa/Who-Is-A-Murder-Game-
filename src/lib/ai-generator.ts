@@ -169,7 +169,8 @@ function buildPrompt(
   players: PlayerRecord[],
   murderers: PlayerRecord[],
   language: GameLanguage,
-  customPersonalities: Record<string, string> = {}
+  customPersonalities: Record<string, string> = {},
+  customGenders: Record<string, "male" | "female" | "other"> = {}
 ): string {
   const langInstruction =
     language === "en"
@@ -178,11 +179,21 @@ function buildPrompt(
       ? "Simplified Chinese / 简体中文 (write ALL story text, victim info, timeline, dossiers, clues, and reveal in natural Simplified Chinese)"
       : "ภาษาไทยที่เป็นธรรมชาติ อ่านสนุก เข้มข้นเหมือนบทละครสืบสวน (Script Murder)";
 
+  const genderLabelMap: Record<"male" | "female" | "other", string> =
+    language === "en"
+      ? { male: "Male", female: "Female", other: "LGBTQ+ / Non-binary" }
+      : language === "zh"
+      ? { male: "男", female: "女", other: "多元性别" }
+      : { male: "ชาย", female: "หญิง", other: "เพศที่ 3 (LGBTQ+)" };
+
   const playersJson = JSON.stringify(
     players.map((p) => {
-      const customPers = customPersonalities[p.name.trim().toLowerCase()];
+      const key = p.name.trim().toLowerCase();
+      const customPers = customPersonalities[key];
+      const customGender = customGenders[key];
       return {
         name: p.name,
+        ...(customGender ? { gender: genderLabelMap[customGender] } : {}),
         role: p.role,
         item: p.item,
         ...(customPers ? { public_personality: customPers } : {}),
@@ -760,7 +771,8 @@ export async function generateCaseWithAI(
   players: PlayerRecord[],
   murderers: PlayerRecord[],
   language: GameLanguage = "th",
-  customPersonalities: Record<string, string> = {}
+  customPersonalities: Record<string, string> = {},
+  customGenders: Record<string, "male" | "female" | "other"> = {}
 ): Promise<{ generated: GeneratedCase; source: "gemini" | "fallback" }> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || apiKey.includes("your-gemini-api-key")) {
@@ -780,7 +792,8 @@ export async function generateCaseWithAI(
     players,
     murderers,
     language,
-    customPersonalities
+    customPersonalities,
+    customGenders
   );
 
   const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
