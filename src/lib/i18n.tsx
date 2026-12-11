@@ -204,6 +204,10 @@ const TRANSLATIONS = {
     killerModeLabel: "โหมดฆาตกร 2 คน",
     killersKnowMode: "ฆาตกรรู้กัน",
     killersBlindMode: "ฆาตกรไม่รู้กัน",
+    autoPhaseOn: "ออโต้ตามเวลา: เปิด",
+    autoPhaseOff: "ออโต้ตามเวลา: ปิด",
+    chatSilencedHint: "🔇 คุณถูกสังหารกลางเกมแล้ว (อ่านแชทได้แต่ส่งข้อความไม่ได้จนกว่าจะเฉลยคดี)",
+    voiceForceMuted: "ถูกปิดไมค์ (เสียชีวิต)",
   },
   en: {
     home: "Home",
@@ -403,6 +407,10 @@ const TRANSLATIONS = {
     killerModeLabel: "2-Killer Mode",
     killersKnowMode: "Killers Know Each Other",
     killersBlindMode: "Blind Killers (Don't Know)",
+    autoPhaseOn: "Auto-Timer: ON",
+    autoPhaseOff: "Auto-Timer: OFF",
+    chatSilencedHint: "🔇 You were killed mid-game (read-only until reveal).",
+    voiceForceMuted: "Muted (Killed)",
   },
   zh: {
     home: "首页",
@@ -601,6 +609,10 @@ const TRANSLATIONS = {
     killerModeLabel: "双凶手模式",
     killersKnowMode: "凶手互知身份",
     killersBlindMode: "凶手互不知情",
+    autoPhaseOn: "自动计时：开",
+    autoPhaseOff: "自动计时：关",
+    chatSilencedHint: "🔇 你已中途遇害（揭晓前仅可查看聊天，无法发言）。",
+    voiceForceMuted: "已禁麦（遇害）",
   },
 } as const;
 

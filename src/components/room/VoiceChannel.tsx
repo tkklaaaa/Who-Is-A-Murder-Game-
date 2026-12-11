@@ -29,6 +29,7 @@ interface TrackedPeer extends VoicePeerState {
 interface VoiceChannelProps {
   roomCode: string;
   displayName: string;
+  forceMuted?: boolean;
 }
 
 const ICE_SERVERS: RTCIceServer[] = [
@@ -55,7 +56,11 @@ function RemoteAudio({ stream, deafened }: { stream: MediaStream; deafened: bool
   return <audio ref={ref} autoPlay playsInline className="hidden" />;
 }
 
-export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
+export function VoiceChannel({
+  roomCode,
+  displayName,
+  forceMuted = false,
+}: VoiceChannelProps) {
   const { t } = useLanguage();
   const [status, setStatus] = useState<"idle" | "connecting" | "connected">("idle");
   const [muted, setMuted] = useState(false);
@@ -472,6 +477,22 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
     }
   }, [displayName, status, broadcastSelfState]);
 
+  // Force-mute mic automatically if player is killed mid-game
+  useEffect(() => {
+    if (!forceMuted) return;
+    mutedRef.current = true;
+    speakingRef.current = false;
+    setMuted(true);
+    if (localStreamRef.current) {
+      for (const track of localStreamRef.current.getAudioTracks()) {
+        track.enabled = false;
+      }
+    }
+    if (status === "connected") {
+      broadcastSelfState({ muted: true, speaking: false });
+    }
+  }, [forceMuted, status, broadcastSelfState]);
+
   async function joinVoice() {
     setVoiceError(null);
     if (!channelRef.current) {
@@ -491,6 +512,13 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
         video: false,
       });
       localStreamRef.current = stream;
+      if (forceMuted) {
+        for (const track of stream.getAudioTracks()) {
+          track.enabled = false;
+        }
+        mutedRef.current = true;
+        setMuted(true);
+      }
       myPeerIdRef.current = crypto.randomUUID();
       statusRef.current = "connected";
       setStatus("connected");
@@ -549,6 +577,7 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
   }
 
   function toggleMute() {
+    if (forceMuted) return;
     const nextMuted = !muted;
     mutedRef.current = nextMuted;
     setMuted(nextMuted);
@@ -635,14 +664,21 @@ export function VoiceChannel({ roomCode, displayName }: VoiceChannelProps) {
               <button
                 type="button"
                 onClick={toggleMute}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-                  muted
+                disabled={forceMuted}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                  muted || forceMuted
                     ? "border-rose-500/40 bg-rose-500/20 text-rose-200 hover:bg-rose-500/30"
                     : "border-white/10 bg-white/5 text-zinc-100 hover:bg-white/10"
                 }`}
               >
-                {muted ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
-                <span>{muted ? t.voiceUnmute : t.voiceMute}</span>
+                {muted || forceMuted ? (
+                  <MicOff className="h-3.5 w-3.5" />
+                ) : (
+                  <Mic className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {forceMuted ? t.voiceForceMuted : muted ? t.voiceUnmute : t.voiceMute}
+                </span>
               </button>
 
               <button

@@ -11,6 +11,7 @@ interface FloatingChatProps {
   players: PublicPlayerView[];
   myName?: string;
   canSend: boolean;
+  isSilenced?: boolean;
   onSend: (text: string, recipientName?: string | null) => Promise<void>;
 }
 
@@ -20,6 +21,7 @@ export function FloatingChat({
   players,
   myName,
   canSend,
+  isSilenced = false,
   onSend,
 }: FloatingChatProps) {
   const { t, lang } = useLanguage();
@@ -145,7 +147,7 @@ export function FloatingChat({
           </div>
 
           {/* Recipient Bar (Public vs Whisper DM) */}
-          {canSend && otherPlayers.length > 0 && (
+          {canSend && !isSilenced && otherPlayers.length > 0 && (
             <div className="flex items-center gap-1.5 overflow-x-auto border-b border-white/10 bg-black/30 px-3 py-2">
               <button
                 type="button"
@@ -248,30 +250,36 @@ export function FloatingChat({
           </div>
 
           {/* Input */}
-          {canSend && (
-            <form
-              onSubmit={handleSubmit}
-              className="flex items-center gap-2 border-t border-white/10 bg-black/40 p-2.5"
-            >
-              <input
-                type="text"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                maxLength={300}
-                placeholder={recipient ? `🔒 ${recipient}...` : t.chatPlaceholder}
-                className="w-full rounded-full border border-white/10 bg-white/5 px-3.5 py-2 text-xs text-white placeholder-zinc-500 focus:border-emerald-500/60 focus:outline-none"
-              />
-              <button
-                type="submit"
-                disabled={sending || !draft.trim()}
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white transition disabled:opacity-40 ${
-                  recipient ? "bg-indigo-600 hover:bg-indigo-500" : "bg-emerald-600 hover:bg-emerald-500"
-                }`}
-                aria-label={t.sendBtn}
+          {isSilenced ? (
+            <div className="border-t border-rose-500/30 bg-rose-950/30 px-3.5 py-2.5 text-center text-[11px] font-medium text-rose-200">
+              {t.chatSilencedHint}
+            </div>
+          ) : (
+            canSend && (
+              <form
+                onSubmit={handleSubmit}
+                className="flex items-center gap-2 border-t border-white/10 bg-black/40 p-2.5"
               >
-                <Send className="h-3.5 w-3.5" />
-              </button>
-            </form>
+                <input
+                  type="text"
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  maxLength={300}
+                  placeholder={recipient ? `🔒 ${recipient}...` : t.chatPlaceholder}
+                  className="w-full rounded-full border border-white/10 bg-white/5 px-3.5 py-2 text-xs text-white placeholder-zinc-500 focus:border-emerald-500/60 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={sending || !draft.trim()}
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white transition disabled:opacity-40 ${
+                    recipient ? "bg-indigo-600 hover:bg-indigo-500" : "bg-emerald-600 hover:bg-emerald-500"
+                  }`}
+                  aria-label={t.sendBtn}
+                >
+                  <Send className="h-3.5 w-3.5" />
+                </button>
+              </form>
+            )
           )}
         </div>
       )}

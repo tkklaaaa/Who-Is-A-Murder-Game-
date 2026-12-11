@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AlertTriangle, Skull, Sparkles } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
@@ -42,6 +42,8 @@ export default function RoomPage() {
   const [settingsSaved, setSettingsSaved] = useState(false);
   const [murdererCount, setMurdererCount] = useState<1 | 2>(1);
   const [killersKnowEachOther, setKillersKnowEachOther] = useState(true);
+  const [autoPhase, setAutoPhase] = useState(true);
+  const autoTriggerBusyRef = useRef(false);
   const [lastWordsDraft, setLastWordsDraft] = useState("");
   const [sendingLastWords, setSendingLastWords] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -112,6 +114,81 @@ export default function RoomPage() {
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [isPlaying]);
+
+  // Host Auto-Phase Timer Scheduler (exact 40-min schedule, scaled proportionally for other durations)
+  useEffect(() => {
+    if (!hostToken || !autoPhase || !room || !room.game_ends_at) return;
+    if (
+      room.status === "LOBBY" ||
+      room.status === "GENERATING" ||
+      room.status === "VOTING" ||
+      room.status === "REVEAL"
+    ) {
+      return;
+    }
+
+    const totalSec = Math.max(60, room.duration_minutes * 60);
+    const endsAtMs = new Date(room.game_ends_at).getTime();
+
+    const checkSchedule = async () => {
+      if (autoTriggerBusyRef.current) return;
+      const remainingSec = Math.max(0, (endsAtMs - Date.now()) / 1000);
+      const elapsedSec = totalSec - remainingSec;
+
+      const privateClueAt = totalSec * (15 / 40); // Min 15 of 40
+      const midgameKillAt = totalSec * (20 / 40); // Min 20 of 40
+      const finalClueLeft = totalSec * (10 / 40); // Last 10 min of 40
+      const votingLeft = totalSec * (5 / 40); // Last 5 min of 40
+
+      let body: Record<string, unknown> | null = null;
+      if (remainingSec <= votingLeft) {
+        body = { status: "VOTING" };
+      } else if (remainingSec <= finalClueLeft && room.status !== "FINAL_CLUE") {
+        body = { status: "FINAL_CLUE" };
+      } else if (
+        room.players.length >= 8 &&
+        !room.midgame_kill &&
+        elapsedSec >= midgameKillAt
+      ) {
+        body = { trigger_midgame_kill: true };
+      } else if (
+        (room.status === "BRIEFING" || room.status === "INVESTIGATION_1") &&
+        elapsedSec >= privateClueAt
+      ) {
+        body = { status: "PRIVATE_CLUES" };
+      }
+
+      if (!body) return;
+      autoTriggerBusyRef.current = true;
+      try {
+        const res = await fetch(`/api/rooms/${code}/phase`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-host-token": hostToken,
+          },
+          body: JSON.stringify(body),
+        });
+        if (res.ok) {
+          await fetchState();
+        }
+      } catch {
+        // retry on next tick
+      } finally {
+        autoTriggerBusyRef.current = false;
+      }
+    };
+
+    checkSchedule();
+    const id = setInterval(checkSchedule, 2000);
+    return () => clearInterval(id);
+  }, [
+    hostToken,
+    autoPhase,
+    room,
+    code,
+    fetchState,
+  ]);
 
   async function handleJoin(payload: {
     name: string;
@@ -419,6 +496,12 @@ export default function RoomPage() {
   }
 
   const isHost = Boolean(hostToken);
+  const isKilledMidgame = Boolean(
+    me &&
+      room.midgame_kill?.player_id === me.id &&
+      room.status !== "REVEAL" &&
+      room.status !== "LOBBY"
+  );
 
   return (
     <div className="min-h-screen pb-16">
@@ -451,6 +534,7 @@ export default function RoomPage() {
         <VoiceChannel
           roomCode={room.code}
           displayName={me ? me.name : isHost ? "Host" : "Guest"}
+          forceMuted={isKilledMidgame}
         />
 
         {error && (
@@ -471,6 +555,8 @@ export default function RoomPage() {
             setMurdererCount={setMurdererCount}
             killersKnowEachOther={killersKnowEachOther}
             setKillersKnowEachOther={setKillersKnowEachOther}
+            autoPhase={autoPhase}
+            setAutoPhase={setAutoPhase}
             onStartGame={handleStartGame}
             onSetPhase={handleSetPhase}
             onTriggerMidgameKill={handleTriggerMidgameKill}
@@ -577,6 +663,7 @@ export default function RoomPage() {
         players={room.players}
         myName={me ? me.name : isHost ? "Host" : undefined}
         canSend={Boolean(me || isHost)}
+        isSilenced={isKilledMidgame}
         onSend={handleSendChat}
       />
     </div>

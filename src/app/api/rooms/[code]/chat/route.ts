@@ -34,7 +34,19 @@ export async function POST(
     let senderName: string | null = null;
     if (playerToken) {
       const player = await getPlayerByToken(room.id, playerToken);
-      if (player) senderName = player.name;
+      if (player) {
+        if (
+          room.public_case?.midgame_kill?.player_id === player.id &&
+          room.status !== "REVEAL" &&
+          room.status !== "LOBBY"
+        ) {
+          return NextResponse.json(
+            { error: "คุณถูกสังหารกลางเกมแล้ว ไม่สามารถพิมพ์แชทได้จนกว่าจะเฉลยคดี" },
+            { status: 403 }
+          );
+        }
+        senderName = player.name;
+      }
     }
     if (!senderName && hostToken && hostToken === room.host_token) {
       senderName = "Host";

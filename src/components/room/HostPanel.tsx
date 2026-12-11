@@ -17,6 +17,8 @@ interface HostPanelProps {
   setMurdererCount: (n: 1 | 2) => void;
   killersKnowEachOther: boolean;
   setKillersKnowEachOther: (v: boolean) => void;
+  autoPhase: boolean;
+  setAutoPhase: (v: boolean) => void;
   onStartGame: () => void;
   onSetPhase: (status: GameStatus, forceReveal?: boolean) => void;
   onTriggerMidgameKill: () => void;
@@ -40,6 +42,8 @@ export function HostPanel({
   setMurdererCount,
   killersKnowEachOther,
   setKillersKnowEachOther,
+  autoPhase,
+  setAutoPhase,
   onStartGame,
   onSetPhase,
   onTriggerMidgameKill,
@@ -62,6 +66,20 @@ export function HostPanel({
         <div className="flex items-center gap-2 text-sm font-semibold text-amber-200">
           <Sparkles className="h-4 w-4 text-amber-300" />
           <span>{t.hostPanel}</span>
+          {room.status !== "LOBBY" && room.status !== "GENERATING" && room.status !== "REVEAL" && (
+            <button
+              type="button"
+              onClick={() => setAutoPhase(!autoPhase)}
+              className={`ml-1 inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10px] font-semibold transition ${
+                autoPhase
+                  ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-300"
+                  : "border-white/15 bg-white/5 text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              <Clock className="h-3 w-3" />
+              <span>{autoPhase ? t.autoPhaseOn : t.autoPhaseOff}</span>
+            </button>
+          )}
         </div>
 
         <div className="flex flex-wrap gap-2">
