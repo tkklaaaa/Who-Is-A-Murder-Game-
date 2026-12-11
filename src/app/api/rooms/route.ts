@@ -37,18 +37,19 @@ export async function POST(request: Request) {
     const code = generateRoomCode();
     const host_token = crypto.randomUUID();
 
+    const isExtreme = parsed.difficulty === "extreme";
     const room = await createRoom({
       code,
       host_token,
       location: parsed.location,
       tone: parsed.tone,
-      difficulty: parsed.difficulty,
+      difficulty: isExtreme ? "hard" : parsed.difficulty,
       duration_minutes: parsed.duration_minutes,
       status: "LOBBY",
       phase_started_at: null,
       phase_ends_at: null,
       game_ends_at: null,
-      public_case: null,
+      public_case: isExtreme ? { difficulty_override: "extreme" } : null,
       solution: null,
     });
 

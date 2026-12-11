@@ -17,7 +17,7 @@ import { useLanguage } from "@/lib/i18n";
 import type { GameDifficulty, GameTone } from "@/lib/types";
 
 const TONE_KEYS: GameTone[] = ["chaotic_funny", "serious", "horror"];
-const DIFFICULTY_KEYS: GameDifficulty[] = ["easy", "medium", "hard"];
+const DIFFICULTY_KEYS: GameDifficulty[] = ["easy", "medium", "hard", "extreme"];
 
 export default function HomePage() {
   const router = useRouter();
@@ -202,7 +202,7 @@ export default function HomePage() {
                   <Gauge className="h-3.5 w-3.5 text-amber-300" />
                   {t.difficultyLabel}
                 </label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {DIFFICULTY_KEYS.map((key) => {
                     const info = t.difficulties[key];
                     return (

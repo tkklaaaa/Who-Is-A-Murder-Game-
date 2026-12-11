@@ -227,15 +227,17 @@ export function HostPanel({
 
             <div>
               <div className="mb-1 text-[11px] text-zinc-400">{t.difficultyLabel}</div>
-              <div className="flex gap-1.5">
-                {(["easy", "medium", "hard"] as GameDifficulty[]).map((d) => (
+              <div className="grid grid-cols-2 gap-1.5">
+                {(["easy", "medium", "hard", "extreme"] as GameDifficulty[]).map((d) => (
                   <button
                     key={d}
                     type="button"
                     onClick={() => onUpdateSettings({ difficulty: d })}
-                    className={`flex-1 rounded-xl border px-2 py-1.5 text-[11px] font-medium transition ${
+                    className={`rounded-xl border px-2 py-1.5 text-[11px] font-medium transition ${
                       room.difficulty === d
-                        ? "border-amber-400/70 bg-amber-400/15 text-amber-200"
+                        ? d === "extreme"
+                          ? "border-rose-500/80 bg-rose-600/20 text-rose-200"
+                          : "border-amber-400/70 bg-amber-400/15 text-amber-200"
                         : "border-white/10 bg-black/40 text-zinc-400 hover:text-zinc-200"
                     }`}
                   >

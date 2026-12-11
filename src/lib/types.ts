@@ -17,7 +17,7 @@ export type GameStatus = (typeof GAME_STATUSES)[number];
 export const GAME_TONES = ["serious", "chaotic_funny", "horror"] as const;
 export type GameTone = (typeof GAME_TONES)[number];
 
-export const GAME_DIFFICULTIES = ["easy", "medium", "hard"] as const;
+export const GAME_DIFFICULTIES = ["easy", "medium", "hard", "extreme"] as const;
 export type GameDifficulty = (typeof GAME_DIFFICULTIES)[number];
 
 export const GAME_LANGUAGES = ["th", "en", "zh"] as const;
@@ -127,6 +127,7 @@ export interface PublicCaseData {
   midgame_kill?: MidgameKill | null;
   voting_state?: VotingState | null;
   killers_know_each_other?: boolean;
+  difficulty_override?: GameDifficulty;
 }
 
 export interface VoteResultSummary {

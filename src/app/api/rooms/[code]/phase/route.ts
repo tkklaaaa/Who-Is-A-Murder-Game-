@@ -125,9 +125,17 @@ export async function POST(
         phase_started_at: null,
         phase_ends_at: null,
         game_ends_at: null,
-        public_case: room.public_case?.public_profiles
-          ? { public_profiles: room.public_case.public_profiles }
-          : null,
+        public_case:
+          room.public_case?.public_profiles || room.public_case?.difficulty_override
+            ? {
+                ...(room.public_case.public_profiles
+                  ? { public_profiles: room.public_case.public_profiles }
+                  : {}),
+                ...(room.public_case.difficulty_override
+                  ? { difficulty_override: room.public_case.difficulty_override }
+                  : {}),
+              }
+            : null,
         solution: null,
       });
     } else if (status === "VOTING" && room.status !== "VOTING") {

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Lock, MessageCircle, Send, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Languages, Lock, MessageCircle, Send, X } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import type { ChatMessage, PublicPlayerView } from "@/lib/types";
 
@@ -22,12 +22,15 @@ export function FloatingChat({
   canSend,
   onSend,
 }: FloatingChatProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [open, setOpen] = useState(false);
   const [recipient, setRecipient] = useState<string>(""); // "" = Public
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [seenCount, setSeenCount] = useState(0);
+  const [autoTranslate, setAutoTranslate] = useState(false);
+  const [translations, setTranslations] = useState<Record<string, string>>({});
+  const [translatingIds, setTranslatingIds] = useState<Record<string, boolean>>({});
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   const allMessages = useMemo(() => {
@@ -44,7 +47,54 @@ export function FloatingChat({
     }
   }, [open, allMessages.length]);
 
+  const translateMessage = useCallback(
+    async (m: ChatMessage) => {
+      const cacheKey = `${m.id}_${lang}`;
+      if (translations[cacheKey] || translatingIds[cacheKey]) return;
+
+      setTranslatingIds((prev) => ({ ...prev, [cacheKey]: true }));
+      try {
+        const res = await fetch("/api/translate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: m.text, targetLang: lang }),
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as { translated?: string };
+        if (data.translated) {
+          setTranslations((prev) => ({ ...prev, [cacheKey]: data.translated! }));
+        }
+      } catch {
+        // ignore transient errors
+      } finally {
+        setTranslatingIds((prev) => {
+          const next = { ...prev };
+          delete next[cacheKey];
+          return next;
+        });
+      }
+    },
+    [lang, translations, translatingIds]
+  );
+
+  // Auto-translate incoming messages from others when autoTranslate is enabled
+  useEffect(() => {
+    if (!open || !autoTranslate) return;
+    const recent = allMessages.slice(-15);
+    for (const m of recent) {
+      const isMine = Boolean(myName && m.sender_name === myName);
+      if (isMine) continue;
+      const cacheKey = `${m.id}_${lang}`;
+      if (!translations[cacheKey] && !translatingIds[cacheKey]) {
+        translateMessage(m);
+      }
+    }
+  }, [open, autoTranslate, allMessages, myName, lang, translations, translatingIds, translateMessage]);
+
   const otherPlayers = players.filter((p) => p.name !== myName);
+
+  const translateBtnLabel = lang === "en" ? "Translate" : lang === "zh" ? "翻译" : "แปล";
+  const autoLabel = lang === "en" ? "Auto" : lang === "zh" ? "自动翻译" : "แปลอัตโนมัติ";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -62,21 +112,36 @@ export function FloatingChat({
   return (
     <div className="fixed right-4 bottom-4 z-40 sm:right-6 sm:bottom-6">
       {open && (
-        <div className="mb-3 flex h-[440px] w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#12121a]/95 shadow-2xl backdrop-blur-xl">
+        <div className="mb-3 flex h-[450px] w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#12121a]/95 shadow-2xl backdrop-blur-xl">
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-white/10 bg-white/[0.03] px-4 py-3">
+          <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-white/[0.03] px-4 py-3">
             <div className="flex items-center gap-2">
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
               <span className="text-sm font-bold text-white">{t.chatTitle}</span>
             </div>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="rounded-lg p-1 text-zinc-400 transition hover:bg-white/10 hover:text-white"
-              aria-label="Close chat"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setAutoTranslate((v) => !v)}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-semibold transition ${
+                  autoTranslate
+                    ? "border-indigo-400/60 bg-indigo-500/20 text-indigo-200"
+                    : "border-white/10 bg-white/5 text-zinc-400 hover:text-zinc-200"
+                }`}
+                title={autoLabel}
+              >
+                <Languages className="h-3 w-3" />
+                <span>{autoLabel}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="rounded-lg p-1 text-zinc-400 transition hover:bg-white/10 hover:text-white"
+                aria-label="Close chat"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
           {/* Recipient Bar (Public vs Whisper DM) */}
@@ -121,6 +186,9 @@ export function FloatingChat({
               allMessages.map((m) => {
                 const isMine = Boolean(myName && m.sender_name === myName);
                 const isDm = Boolean(m.recipient_name);
+                const cacheKey = `${m.id}_${lang}`;
+                const translatedText = translations[cacheKey];
+                const isTranslating = Boolean(translatingIds[cacheKey]);
                 const timeStr = new Date(m.created_at).toLocaleTimeString([], {
                   hour: "2-digit",
                   minute: "2-digit",
@@ -138,6 +206,18 @@ export function FloatingChat({
                         </span>
                       )}
                       <span>{timeStr}</span>
+                      {!translatedText && (
+                        <button
+                          type="button"
+                          disabled={isTranslating}
+                          onClick={() => translateMessage(m)}
+                          className="inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-[9px] text-zinc-400 transition hover:bg-white/10 hover:text-indigo-300 disabled:opacity-40"
+                          title={translateBtnLabel}
+                        >
+                          <Languages className="h-2.5 w-2.5" />
+                          <span>{isTranslating ? "..." : translateBtnLabel}</span>
+                        </button>
+                      )}
                     </div>
                     <div
                       className={`max-w-[82%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
@@ -150,7 +230,15 @@ export function FloatingChat({
                           : "border border-white/10 bg-white/10 text-zinc-100"
                       }`}
                     >
-                      {m.text}
+                      <div>{m.text}</div>
+                      {translatedText && translatedText !== m.text && (
+                        <div className="mt-1.5 border-t border-white/15 pt-1 text-[11px] opacity-90">
+                          <span className="mr-1 inline-block text-[9px] uppercase opacity-75">
+                            [{lang}]
+                          </span>
+                          {translatedText}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -170,9 +258,7 @@ export function FloatingChat({
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 maxLength={300}
-                placeholder={
-                  recipient ? `🔒 ${recipient}...` : t.chatPlaceholder
-                }
+                placeholder={recipient ? `🔒 ${recipient}...` : t.chatPlaceholder}
                 className="w-full rounded-full border border-white/10 bg-white/5 px-3.5 py-2 text-xs text-white placeholder-zinc-500 focus:border-emerald-500/60 focus:outline-none"
               />
               <button

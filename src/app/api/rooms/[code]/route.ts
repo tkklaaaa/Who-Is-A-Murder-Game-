@@ -78,7 +78,7 @@ export async function GET(
       code: room.code,
       location: room.location,
       tone: room.tone,
-      difficulty: room.difficulty ?? "medium",
+      difficulty: room.public_case?.difficulty_override ?? room.difficulty ?? "medium",
       duration_minutes: room.duration_minutes,
       status: room.status,
       phase_started_at: room.phase_started_at,
@@ -132,13 +132,24 @@ export async function PATCH(
     const body = await request.json();
     const parsed = UpdateRoomSettingsSchema.parse(body);
 
+    const nextDifficultyUpdate =
+      parsed.difficulty !== undefined
+        ? {
+            difficulty: parsed.difficulty === "extreme" ? ("hard" as const) : parsed.difficulty,
+            public_case: {
+              ...(room.public_case ?? {}),
+              difficulty_override: parsed.difficulty === "extreme" ? ("extreme" as const) : undefined,
+            },
+          }
+        : {};
+
     await updateRoomByCode(code, {
       ...(parsed.location !== undefined ? { location: parsed.location } : {}),
-      ...(parsed.difficulty !== undefined ? { difficulty: parsed.difficulty } : {}),
       ...(parsed.tone !== undefined ? { tone: parsed.tone } : {}),
       ...(parsed.duration_minutes !== undefined
         ? { duration_minutes: parsed.duration_minutes }
         : {}),
+      ...nextDifficultyUpdate,
     });
 
     return NextResponse.json({ ok: true });

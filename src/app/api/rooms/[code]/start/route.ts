@@ -56,11 +56,14 @@ export async function POST(
       if (prof.gender) customGenders[key] = prof.gender;
     }
 
+    const effectiveDifficulty =
+      room.public_case?.difficulty_override ?? room.difficulty ?? "medium";
+
     try {
       const { generated, source } = await generateCaseWithAI(
         room.location,
         room.tone,
-        room.difficulty ?? "medium",
+        effectiveDifficulty,
         players,
         murderers,
         language,
@@ -117,6 +120,7 @@ export async function POST(
           global_clues: generated.global_clues,
           public_profiles: publicProfiles,
           killers_know_each_other: killersKnowEachOther,
+          ...(effectiveDifficulty === "extreme" ? { difficulty_override: "extreme" } : {}),
         },
         solution: {
           ground_truth: generated.ground_truth,

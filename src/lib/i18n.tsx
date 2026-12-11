@@ -52,6 +52,7 @@ const TRANSLATIONS = {
       easy: { label: "ง่าย (Party)", desc: "คำใบ้ชัด เล่นไว เฮฮา" },
       medium: { label: "กลาง (โคนัน)", desc: "มีตัวหลอก เทียบเวลาจับผิด" },
       hard: { label: "ยาก (หนังสั้น)", desc: "จัดฉากซับซ้อน รหัสลับหลายชั้น" },
+      extreme: { label: "ยากเหี้ยๆ (นรก)", desc: "แผนซ้อนแผน 2 ชั้น หลอกยับ ไม่มีใครสะอาด" },
     } as Record<GameDifficulty, { label: string; desc: string }>,
     statuses: {
       LOBBY: "รอผู้เล่นเข้าห้อง",
@@ -250,6 +251,7 @@ const TRANSLATIONS = {
       easy: { label: "Easy (Party)", desc: "Clearer clues, fast & casual" },
       medium: { label: "Medium (Conan)", desc: "Red herrings & alibi puzzles" },
       hard: { label: "Hard (Short Film)", desc: "Complex staging & layered clues" },
+      extreme: { label: "Brutal (Hell)", desc: "Double-layered traps, brutal contradictions" },
     } as Record<GameDifficulty, { label: string; desc: string }>,
     statuses: {
       LOBBY: "Waiting for players",
@@ -447,6 +449,7 @@ const TRANSLATIONS = {
       easy: { label: "简单 (聚会)", desc: "线索明显，轻松快速" },
       medium: { label: "中等 (柯南)", desc: "含干扰线索，比对时间" },
       hard: { label: "困难 (微电影)", desc: "多重诡计与密码线索" },
+      extreme: { label: "地狱级 (极难)", desc: "双重诡计反转，全员深度嫌疑" },
     } as Record<GameDifficulty, { label: string; desc: string }>,
     statuses: {
       LOBBY: "等待玩家加入",
