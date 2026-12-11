@@ -608,6 +608,27 @@ function buildFallbackCase(
   };
 }
 
+function buildAnyFallbackCase(
+  location: string,
+  tone: GameTone,
+  difficulty: GameDifficulty,
+  players: PlayerRecord[],
+  murderer: PlayerRecord,
+  language: GameLanguage
+): GeneratedCase {
+  if (language === "en") {
+    return buildEnglishFallbackCase(location, tone, difficulty, players, murderer);
+  }
+  if (language === "zh") {
+    return buildChineseFallbackCase(location, tone, difficulty, players, murderer);
+  }
+  return buildFallbackCase(location, tone, difficulty, players, murderer);
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export async function generateCaseWithAI(
   location: string,
   tone: GameTone,
@@ -618,55 +639,66 @@ export async function generateCaseWithAI(
 ): Promise<{ generated: GeneratedCase; source: "gemini" | "fallback" }> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || apiKey.includes("your-gemini-api-key")) {
-    const generated =
-      language === "en"
-        ? buildEnglishFallbackCase(location, tone, difficulty, players, murderer)
-        : language === "zh"
-        ? buildChineseFallbackCase(location, tone, difficulty, players, murderer)
-        : buildFallbackCase(location, tone, difficulty, players, murderer);
     return {
-      generated,
+      generated: buildAnyFallbackCase(location, tone, difficulty, players, murderer, language),
       source: "fallback",
     };
   }
 
   const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-
   const prompt = buildPrompt(location, tone, difficulty, players, murderer, language);
 
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": apiKey,
-    },
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.9,
-        responseMimeType: "application/json",
-        responseSchema: GEMINI_RESPONSE_SCHEMA,
+  const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
+  let lastError: Error | null = null;
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) {
+      await sleep(800 * attempt);
+    }
+
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
       },
-    }),
-  });
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.9,
+          responseMimeType: "application/json",
+          responseSchema: GEMINI_RESPONSE_SCHEMA,
+        },
+      }),
+    });
 
-  if (!response.ok) {
+    if (response.ok) {
+      const payload = (await response.json()) as {
+        candidates?: Array<{
+          content?: { parts?: Array<{ text?: string }> };
+        }>;
+      };
+      const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) {
+        throw new Error("Gemini API returned empty content");
+      }
+      const parsed = GeneratedCaseSchema.parse(JSON.parse(rawText));
+      return { generated: parsed, source: "gemini" };
+    }
+
     const errText = await response.text();
-    throw new Error(`Gemini API error (${response.status}): ${errText}`);
+    lastError = new Error(`Gemini API error (${response.status}): ${errText}`);
+
+    if (!RETRYABLE_STATUSES.has(response.status)) {
+      throw lastError;
+    }
   }
 
-  const payload = (await response.json()) as {
-    candidates?: Array<{
-      content?: { parts?: Array<{ text?: string }> };
-    }>;
+  // Graceful fallback on transient Google overload (503/429) so the game still starts
+  console.warn("Gemini overloaded after retries, using fallback story:", lastError?.message);
+  return {
+    generated: buildAnyFallbackCase(location, tone, difficulty, players, murderer, language),
+    source: "fallback",
   };
-
-  const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!rawText) {
-    throw new Error("Gemini API returned empty content");
-  }
-
-  const parsed = GeneratedCaseSchema.parse(JSON.parse(rawText));
-  return { generated: parsed, source: "gemini" };
 }
