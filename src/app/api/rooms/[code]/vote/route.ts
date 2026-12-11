@@ -46,6 +46,32 @@ export async function POST(
       return NextResponse.json({ error: "ไม่พบผู้เล่นเป้าหมาย" }, { status: 404 });
     }
 
+    const votingState = room.public_case?.voting_state;
+    const midgameKill = room.public_case?.midgame_kill;
+    if (midgameKill?.player_id === target_player_id) {
+      return NextResponse.json(
+        { error: "ไม่สามารถโหวตผู้เล่นที่ถูกสังหารกลางเกมได้" },
+        { status: 400 }
+      );
+    }
+    if (votingState?.eliminated_ids?.includes(target_player_id)) {
+      return NextResponse.json(
+        { error: "ผู้เล่นคนนี้ถูกโหวตออกในรอบก่อนหน้าแล้ว" },
+        { status: 400 }
+      );
+    }
+    if (
+      votingState?.is_tiebreaker &&
+      votingState.candidates &&
+      votingState.candidates.length > 0 &&
+      !votingState.candidates.includes(target_player_id)
+    ) {
+      return NextResponse.json(
+        { error: "รอบชี้ขาดสามารถโหวตได้เฉพาะผู้เล่นที่มีคะแนนเสมอกันเท่านั้น" },
+        { status: 400 }
+      );
+    }
+
     await updatePlayerById(player.id, { voted_for_id: target_player_id });
     return NextResponse.json({ ok: true });
   } catch (err) {

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { AlertTriangle, Sparkles } from "lucide-react";
+import { AlertTriangle, Skull, Sparkles } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { TimerDisplay } from "@/components/TimerDisplay";
 import { FloatingChat } from "@/components/room/FloatingChat";
@@ -41,6 +41,8 @@ export default function RoomPage() {
   const [locationDraft, setLocationDraft] = useState("");
   const [settingsSaved, setSettingsSaved] = useState(false);
   const [murdererCount, setMurdererCount] = useState<1 | 2>(1);
+  const [lastWordsDraft, setLastWordsDraft] = useState("");
+  const [sendingLastWords, setSendingLastWords] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [roomUrl, setRoomUrl] = useState("");
 
@@ -69,6 +71,9 @@ export default function RoomPage() {
       const data = (await res.json()) as PublicRoomView;
       setRoom(data);
       setLocationDraft((prev) => (prev === "" ? data.location : prev));
+      if (data.status === "LOBBY") {
+        setMurdererCount(data.players.length >= 8 ? 2 : 1);
+      }
 
       const pToken = localStorage.getItem(`player_token_${code}`);
       if (pToken) {
@@ -158,7 +163,7 @@ export default function RoomPage() {
     }
   }
 
-  async function handleSetPhase(status: GameStatus) {
+  async function handleSetPhase(status: GameStatus, forceReveal = false) {
     if (!hostToken) return;
     setError(null);
     setBusyAction(true);
@@ -169,18 +174,67 @@ export default function RoomPage() {
           "Content-Type": "application/json",
           "x-host-token": hostToken,
         },
-        body: JSON.stringify({ status }),
+        body: JSON.stringify({ status, force_reveal: forceReveal || undefined }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to update phase");
       if (status === "LOBBY") {
         setNotesDraft("");
+        setLastWordsDraft("");
       }
       await fetchState();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error");
     } finally {
       setBusyAction(false);
+    }
+  }
+
+  async function handleTriggerMidgameKill() {
+    if (!hostToken) return;
+    setError(null);
+    setBusyAction(true);
+    try {
+      const res = await fetch(`/api/rooms/${code}/phase`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-host-token": hostToken,
+        },
+        body: JSON.stringify({ trigger_midgame_kill: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to trigger mid-game kill");
+      await fetchState();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error");
+    } finally {
+      setBusyAction(false);
+    }
+  }
+
+  async function handleSubmitLastWords(e: React.FormEvent) {
+    e.preventDefault();
+    if (!playerToken || !lastWordsDraft.trim() || sendingLastWords) return;
+    setError(null);
+    setSendingLastWords(true);
+    try {
+      const res = await fetch(`/api/rooms/${code}/me`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "x-player-token": playerToken,
+        },
+        body: JSON.stringify({ last_words: lastWordsDraft.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to send last words");
+      setLastWordsDraft("");
+      await fetchState();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error");
+    } finally {
+      setSendingLastWords(false);
     }
   }
 
@@ -412,6 +466,7 @@ export default function RoomPage() {
             setMurdererCount={setMurdererCount}
             onStartGame={handleStartGame}
             onSetPhase={handleSetPhase}
+            onTriggerMidgameKill={handleTriggerMidgameKill}
             onResetScores={handleResetScores}
             onUpdateSettings={handleUpdateSettings}
           />
@@ -441,6 +496,54 @@ export default function RoomPage() {
 
         {room.status !== "LOBBY" && room.status !== "GENERATING" && (
           <div className="space-y-6">
+            {room.midgame_kill && (
+              <section className="rounded-3xl border border-rose-500/45 bg-gradient-to-br from-rose-950/50 to-zinc-900/80 p-5 backdrop-blur-xl">
+                <div className="flex items-center gap-2.5 text-rose-400">
+                  <Skull className="h-5 w-5 shrink-0 animate-pulse" />
+                  <h2 className="text-base font-bold text-white">{t.midgameKillTitle}</h2>
+                </div>
+                <p className="mt-2 text-sm leading-relaxed text-rose-100">
+                  {room.midgame_kill.incident_text}
+                </p>
+                <p className="mt-1.5 text-xs text-zinc-400">
+                  <span className="font-semibold text-rose-300">
+                    {room.midgame_kill.player_name}
+                  </span>{" "}
+                  {t.midgameKillSub}
+                </p>
+
+                {room.midgame_kill.last_words ? (
+                  <div className="mt-3 rounded-2xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+                    <span className="font-semibold text-amber-300">{t.lastWordsLabel} </span>
+                    &ldquo;{room.midgame_kill.last_words}&rdquo;
+                  </div>
+                ) : (
+                  me?.id === room.midgame_kill.player_id && (
+                    <form
+                      onSubmit={handleSubmitLastWords}
+                      className="mt-3 flex flex-wrap gap-2"
+                    >
+                      <input
+                        type="text"
+                        maxLength={160}
+                        value={lastWordsDraft}
+                        onChange={(e) => setLastWordsDraft(e.target.value)}
+                        placeholder={t.lastWordsPlaceholder}
+                        className="min-w-[200px] flex-1 rounded-xl border border-amber-400/30 bg-black/50 px-3.5 py-2 text-xs text-white placeholder-zinc-500 focus:border-amber-400 focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={sendingLastWords || !lastWordsDraft.trim()}
+                        className="rounded-xl bg-amber-500 px-4 py-2 text-xs font-semibold text-black transition hover:bg-amber-400 disabled:opacity-40"
+                      >
+                        {t.sendLastWordsBtn}
+                      </button>
+                    </form>
+                  )
+                )}
+              </section>
+            )}
+
             <GameTabsView
               room={room}
               me={me}

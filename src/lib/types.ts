@@ -99,12 +99,33 @@ export interface ChatMessage {
   created_at: string;
 }
 
+export interface MidgameKill {
+  player_id: string;
+  player_name: string;
+  incident_text: string;
+  last_words?: string | null;
+  killed_at: string;
+}
+
+export interface VotingState {
+  round: 1 | 2;
+  total_rounds: 1 | 2;
+  is_tiebreaker: boolean;
+  tiebreaker_ends_at?: string | null;
+  candidates?: string[];
+  eliminated_ids: string[];
+  eliminated_names: string[];
+  last_round_message?: string;
+}
+
 export interface PublicCaseData {
   victim?: GeneratedCase["victim"] | null;
   timeline?: GeneratedCase["timeline"];
   global_clues?: GeneratedCase["global_clues"];
   public_profiles?: PublicProfile[];
   chat_messages?: ChatMessage[];
+  midgame_kill?: MidgameKill | null;
+  voting_state?: VotingState | null;
 }
 
 export interface VoteResultSummary {
@@ -184,6 +205,8 @@ export interface PublicRoomView {
   timeline: GeneratedCase["timeline"];
   global_clues: GeneratedCase["global_clues"];
   chat_messages: ChatMessage[];
+  midgame_kill?: MidgameKill | null;
+  voting_state?: VotingState | null;
   solution: SolutionData | null;
   storage_mode: "supabase" | "memory";
   lan_ip?: string | null;

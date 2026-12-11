@@ -89,6 +89,8 @@ export async function GET(
       timeline: room.public_case?.timeline ?? [],
       global_clues: showGlobalClues ? room.public_case?.global_clues ?? [] : [],
       chat_messages: room.public_case?.chat_messages ?? [],
+      midgame_kill: room.public_case?.midgame_kill ?? null,
+      voting_state: room.public_case?.voting_state ?? null,
       solution:
         isReveal && room.solution
           ? { ...room.solution, direct_messages: undefined }

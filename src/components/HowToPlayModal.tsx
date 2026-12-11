@@ -16,6 +16,8 @@ const GUIDE_CONTENT: Record<
   {
     title: string;
     subtitle: string;
+    motto: string;
+    playerRule: string;
     goalTitle: string;
     innocentGoal: string;
     murdererGoal: string;
@@ -28,208 +30,284 @@ const GUIDE_CONTENT: Record<
     scoreMurderer: string;
     tipsTitle: string;
     tips: string[];
+    outro: string;
     closeBtn: string;
   }
 > = {
   th: {
-    title: "วิธีเล่น Who is a Murder?",
-    subtitle: "เกมสืบสวนจับผิดสไตล์ Script Murder เล่นได้ทั้งในวงเพื่อนและออนไลน์ (3 คนขึ้นไป)",
-    goalTitle: "เป้าหมายของแต่ละฝ่าย",
-    innocentGoal: "ผู้บริสุทธิ์: คุยสืบสวน เทียบเวลาและสถานที่ เพื่อจับโกหกและโหวตหาฆาตกรตัวจริงให้เจอ",
-    murdererGoal: "ฆาตกร (1 หรือ 2 คน): แถให้เนียน ปั่นให้คนอื่นสงสัยกันเอง และหลบไม่ให้โดนโหวตสูงสุด",
-    stepsTitle: "ขั้นตอนการเล่น (4 ช่วง)",
+    title: "กติกา Who is a Murder?",
+    subtitle: "ผู้เล่น 3–10 คน (3–7 คน = ฆาตกร 1 คน | 8–10 คน = ฆาตกร 2 คน)",
+    motto:
+      "“คุณไม่ใช่นักสืบ แต่คุณต่างหากคือหนึ่งคนที่อาจเป็นฆาตกรได้ เพราะใครกันล่ะที่จะเป็นคนดีอย่างแท้จริง”",
+    playerRule: "รองรับผู้เล่นสูงสุด 10 คน • ระยะเวลามาตรฐาน 40 นาที",
+    goalTitle: "เงื่อนไขการชนะ & การโหวต",
+    innocentGoal:
+      "ฝ่ายผู้บริสุทธิ์: โหวตยิงฆาตกรตัวจริงให้ได้ (ถ้ามีฆาตกร 2 คน ต้องโหวตออกให้ครบทั้ง 2 คนในการโหวต 2 รอบจึงจะชนะ)",
+    murdererGoal:
+      "ฝ่ายฆาตกร: สวมบทบาทปั่นและหลบเลี่ยงการโดนโหวต (หากโหวตพลาดหรือฆาตกรรอดอย่างน้อย 1 คน ฆาตกรชนะทันที • หากคะแนนเสมอกัน เปิดโหวตชี้ขาด 3 นาที)",
+    stepsTitle: "ลำดับการเล่น (8 ขั้นตอน • 40 นาที)",
     steps: [
       {
         num: "01",
-        title: "สร้างห้อง & สร้างตัวละคร",
-        desc: "Host สร้างห้องแล้วส่งลิงก์หรือให้เพื่อนสแกน QR Code ทุกคนตั้งชื่อ เพศ อาชีพ ของติดตัว และบุคลิกสาธารณะ (แก้ไขได้ก่อนเริ่มเกม)",
+        title: "เลือกสถานที่ & สร้างตัวละคร",
+        desc: "เลือกสถานที่เกิดเหตุ จากนั้นตั้งชื่อ เพศ อาชีพ บุคลิก และของติดตัว (แนะนำให้ตัวละครไปในทิศทางเดียวกันเพื่อง่ายต่อเนื้อเรื่อง)",
       },
       {
         num: "02",
-        title: "อ่านไทม์ไลน์ & เปิดซองลับ",
-        desc: "เมื่อเริ่มเกม ทุกคนอ่านไทม์ไลน์สาธารณะ แล้วสลับไปแท็บ 'บทบาท & คำใบ้ลับ' แตะเปิดดูทีละการ์ด (ระวังคนข้างๆ แอบมอง!)",
+        title: "เริ่มเกม & สวมบทบาทเต็มที่",
+        desc: "ระบบสุ่มฆาตกรตามจำนวนคน (3–7 คน = 1 คน / 8–10 คน = 2 คน) และสร้างเนื้อเรื่องให้ ทุกคนต้องสวมบทบาทตามบุคลิกที่ได้รับ ภายใน 40 นาทีต้องหาคนร้ายให้เจอ",
       },
       {
         num: "03",
-        title: "สืบสวน & เปิดเบาะแสกลาง-ท้ายเกม",
-        desc: "คุยไล่เวลาและจับพิรุธกัน (ใช้ห้องเสียงออนไลน์หรือแชทลอย + กระซิบส่วนตัว 🔒 ได้) เมื่อคุยไปสักพัก Host กดแจก 'คำใบ้ส่วนตัว' และ 'คำใบ้รวมช่วงท้าย'",
+        title: "ช่วง 0–15 นาที: เล่าคำให้การต้นเกม",
+        desc: "สำรวจไทม์ไลน์และเวลาการตายของผู้เสียชีวิต จากนั้นเริ่มสวมบทบาทเล่าคำให้การช่วงต้นเกมให้กันฟัง โดยต้องเล่าตรงตามคำให้การที่ระบบขึ้นให้",
       },
       {
         num: "04",
-        title: "โหวตลับ & เฉลยคดี",
-        desc: "Host กดเปิดโหวต ทุกคนจิ้มเลือกผู้ต้องสงสัยแบบลับๆ เมื่อโหวตครบ Host กดเฉลยเพื่อดูความจริงและบทพิสูจน์ทั้งหมด",
+        title: "นาทีที่ 15: แจกคำให้การส่วนหลัง",
+        desc: "Host กดแจกคำให้การส่วนหลัง คุณจะเล่าตรงตามเนื้อหา หรือบิดเบือนตามนิสัยตัวละครก็ได้ รวมถึงบุคลิกลับและความลับ จะบอก ไม่บอก หรือปั่นคนอื่นก็ได้",
+      },
+      {
+        num: "05",
+        title: "นาทีที่ 20 (ห้อง 8–10 คน): สุ่มฆ่าฉับพลัน!",
+        desc: "หากมีผู้เล่น 8–10 คน Host กดสุ่มฆ่าผู้บริสุทธิ์ 1 คนพร้อมเนื้อหาเพิ่มเข้ามาแบบฉับพลัน — ผู้ตายทิ้งคำสั่งเสียได้ 1 ประโยคก่อนตาย แล้วห้ามพูดต่อ (แต่ยังฟังและร่วมโหวตตอนท้ายได้)",
+      },
+      {
+        num: "06",
+        title: "10 นาทีสุดท้าย: คำใบ้รวมช่วงท้าย",
+        desc: "คำใบ้สุดท้ายจะปรากฏขึ้นเพื่อช่วยผูกโยงเรื่องราวอันซับซ้อนและจับผิดความขัดแย้งทั้งหมด",
+      },
+      {
+        num: "07",
+        title: "5 นาทีสุดท้าย: เปิดโหวตยิงฆาตกร",
+        desc: "เปิดโหวตลับ! ห้องฆาตกร 2 คนจะโหวต 2 รอบ (ต้องโหวตออกทั้ง 2 คนจึงจะชนะ) และถ้าคะแนนสูงสุดเสมอกัน ระบบจะเปิดโหวตชี้ขาด 3 นาทีอัตโนมัติ",
+      },
+      {
+        num: "08",
+        title: "เฉลยคดี & ตัดสินแพ้-ชนะ",
+        desc: "หากโหวตยิงฆาตกรตัวจริงครบตามจำนวน ฝ่ายผู้บริสุทธิ์ชนะ! แต่หากพลาด ฆาตกรจะชนะเกมนั้นทันที",
       },
     ],
-    scoreTitle: "การนับคะแนนสะสม",
     testimonyTitle: "วิธีใช้การ์ดคำให้การทั้ง 4 ใบ (ควรพูดตอนไหน?)",
     testimonyCards: [
       {
         label: "1. บุคลิกลับ & แรงจูงใจ",
-        when: "ดูคนเดียว / ไม่ต้องพูด",
-        desc: "เป็นด้านมืดและเหตุผลที่ตัวละครคุณเกลียดผู้ตาย (ทุกคนมีหมด!) ไม่ต้องรีบสารภาพ ให้เก็บไว้ใช้สวมบทบาทหรือเตรียมคำอธิบายเผื่อโดนเพื่อนซัก",
+        when: "ดูคนเดียว / เก็บหรือปั่นก็ได้",
+        desc: "ด้านมืดและเหตุผลที่ตัวละครคุณเกลียดผู้ตาย (ทุกคนมีหมด!) ไม่ต้องรีบสารภาพ เก็บไว้สวมบทบาทหรือใช้เตรียมแถเวลาโดนซัก",
         color: "border-rose-400/25 bg-rose-950/20 text-rose-300",
       },
       {
         label: "2. คำให้การช่วงต้นเกม",
-        when: "เล่าช่วงเปิดวง (รอบแรก)",
-        desc: "เอาไว้เล่าให้ทุกคนฟังว่าก่อน-หลังเกิดเหตุคุณอยู่โซนไหน ทำอะไร เห็นใครบ้าง — ผู้บริสุทธิ์ควรเล่าตรงๆ เพื่อยืนยันเวลา ส่วนฆาตกรให้ใช้เป็นฐานแล้วโกหก/แถให้เนียน",
+        when: "เล่าช่วง 0–15 นาทีแรก (ตามจริง)",
+        desc: "เล่าให้ทุกคนฟังตรงตามคำให้การที่ขึ้นให้ เพื่อสร้างฐานไทม์ไลน์ว่าใครอยู่โซนไหน ทำอะไร และเห็นใครบ้าง",
         color: "border-white/15 bg-black/40 text-zinc-200",
       },
       {
         label: "3. คำให้การภายหลัง (กลางเกม)",
-        when: "พูดหลัง Host กดแจกคำใบ้กลางเกม",
-        desc: "เป็นข้อมูลสำคัญที่เพิ่งนึกออก (เช่น เห็นใครเดินออกจากห้อง, ใครมายืมของ) ให้เอาไปเทียบชนกับคำพูดรอบแรกของเพื่อนเพื่อจับผิดคนโกหก!",
+        when: "หลังนาทีที่ 15 (เล่าตรง หรือ บิดเบือนได้)",
+        desc: "เบาะแสชั้นที่ 2 ที่เพิ่งนึกออก เอาไปชนกับคำพูดรอบแรกเพื่อจับโกหก หรือจะบิดเบือนตามนิสัยตัวละครเพื่อปั่นคนที่คุณไม่ไว้ใจก็ได้!",
         color: "border-indigo-400/25 bg-indigo-950/25 text-indigo-300",
       },
       {
         label: "4. ความลับที่เลือกบอกหรือไม่บอกก็ได้",
-        when: "เลือกจังหวะเอง (บอก หรือ เก็บเงียบ)",
-        desc: "ข้อมูลดาบสองคม — จะเก็บเงียบไว้ หรือแฉกลางวง/กระซิบส่วนตัว 🔒 เพื่อตัดผู้บริสุทธิ์และต้อนคนร้ายก็ได้ แต่ระวังพูดแล้วตัวเองอาจโดนสงสัยแทน!",
+        when: "เลือกจังหวะเอง (แฉ / เก็บเงียบ / โกหก)",
+        desc: "ข้อมูลดาบสองคม — จะเก็บเงียบไว้ แฉกลางวง หรือกระซิบส่วนตัว 🔒 ให้คนที่ไว้ใจก็ได้ แต่ระวังพูดแล้วตัวเองอาจโดนเพ่งเล็งแทน",
         color: "border-amber-400/25 bg-amber-950/20 text-amber-300",
       },
     ],
-    scoreInnocent: "จับฆาตกรได้ (ฆาตกรโดนโหวตสูงสุด): ผู้บริสุทธิ์ที่โหวตถูกได้ +1 แต้ม",
-    scoreMurderer: "ฆาตกรรอด (ไม่โดนโหวตสูงสุด): ฆาตกรได้ +2 แต้ม",
-    tipsTitle: "ทริคเล่นให้สนุกและจับคนร้ายได้",
+    scoreTitle: "การนับคะแนนสะสม",
+    scoreInnocent: "จับฆาตกรได้ครบ: ฝ่ายผู้บริสุทธิ์ได้คนละ +1 แต้ม",
+    scoreMurderer: "ฆาตกรรอด: ฆาตกรได้คนละ +2 แต้ม",
+    tipsTitle: "ทริคเล่นให้เดือด",
     tips: [
-      "ทุกคนในห้องมี 'บุคลิกลับและแรงจูงใจ' หมด อย่าตัดสินใครแค่เพราะเกลียดผู้ตาย ให้เทียบเวลา + โซน + คำพูดที่ขัดแย้งกัน",
-      "ความลับที่เลือกบอกหรือไม่บอกก็ได้คือดาบสองคม — พูดออกไปแล้วอาจช่วยตัดผู้บริสุทธิ์ได้ แต่ตัวเองก็อาจโดนเพ่งเล็งแทน",
-      "ใช้แท็บ 'โน้ตส่วนตัว' จดว่าใครอยู่ไหนกี่โมง จะจับโกหกได้ง่ายขึ้นมาก",
+      "สวมบทบาทให้เต็มที่ตามบุคลิกที่เลือก เพราะทุกคนดูมีพิรุธไม่ต่างจากฆาตกร",
+      "ใช้แท็บ 'โน้ตส่วนตัว' จดเวลาและสถานที่ของทุกคนเพื่อจับจุดขัดแย้ง",
+      "โหมดออนไลน์เปิด 'ห้องเสียง Discord Mode' ด้านบนและใช้แชทกระซิบ 🔒 คุยลับกับเพื่อนได้",
     ],
+    outro: "มาดูกันสิว่าใครล่ะคือฆาตกรตัวจริง ท่ามกลางกลุ่มคนที่นิสัยไม่ต่างจากฆาตกร!",
     closeBtn: "เข้าใจแล้ว ปิดหน้าต่าง",
   },
   en: {
-    title: "How to Play Who is a Murder?",
-    subtitle: "Script Murder social deduction party game for in-person or online play (3+ players)",
-    goalTitle: "Team Objectives",
-    innocentGoal: "Innocents: Cross-examine alibis, timelines, and clues to catch the real killer(s).",
-    murdererGoal: "Murderer(s) (1 or 2): Bluff convincingly, frame others, and avoid getting the most votes.",
-    stepsTitle: "Game Flow (4 Phases)",
+    title: "Rules — Who is a Murder?",
+    subtitle: "3–10 Players (3–7 = 1 Killer | 8–10 = 2 Killers)",
+    motto:
+      "“You are not a detective—you might be the killer yourself. After all, who here is truly innocent?”",
+    playerRule: "Up to 10 players • Standard 40-minute session",
+    goalTitle: "Win Conditions & Voting",
+    innocentGoal:
+      "Innocents: Vote out the real killer(s). With 2 killers (8–10 players), voting runs for 2 rounds and BOTH killers must be voted out to win.",
+    murdererGoal:
+      "Killer(s): Roleplay, deflect suspicion, and survive the vote. If any killer escapes, killers win immediately. Ties trigger a 3-minute runoff vote.",
+    stepsTitle: "Game Flow (8 Steps • 40 Min)",
     steps: [
       {
         num: "01",
-        title: "Create Room & Characters",
-        desc: "The Host creates a room and shares the link/QR code. Everyone picks a name, gender, occupation, carried item, and public personality.",
+        title: "Pick Location & Character",
+        desc: "Choose the crime scene, then set your name, gender, occupation, personality, and carried item (matching themes make the story flow best).",
       },
       {
         num: "02",
-        title: "Read Timeline & Secret Dossier",
-        desc: "Read the public case timeline, then open 'Role & Secret Clue' and tap each card individually to view your role, secret motive, and testimony.",
+        title: "Roleplay Fully (40 Min)",
+        desc: "The system assigns 1 killer (3–7p) or 2 killers (8–10p) and generates the case. Stay in character—everyone looks suspicious!",
       },
       {
         num: "03",
-        title: "Investigate & Release Clues",
-        desc: "Debate alibis (in person, via the Discord-style Voice Channel, or Floating Chat + private 🔒 whispers). The Host releases mid-game & final clues.",
+        title: "0–15 Min: Opening Testimony",
+        desc: "Review the timeline and time of death, then share your Opening Testimony truthfully as written.",
       },
       {
         num: "04",
-        title: "Secret Vote & Reveal",
-        desc: "The Host opens voting for a secret ballot. Once votes are in, reveal the full truth and 3-step logical proof.",
+        title: "Min 15: Mid-Game Testimony",
+        desc: "Host releases Late Testimonies. You may share it truthfully, twist it in-character, or bluff with your secrets to test suspects.",
+      },
+      {
+        num: "05",
+        title: "Min 20 (8–10p): Sudden Kill!",
+        desc: "Host triggers a sudden murder of 1 random innocent. The victim gets 1 final sentence (Last Words), then stays silent (may still listen & vote).",
+      },
+      {
+        num: "06",
+        title: "Last 10 Min: Final Global Clues",
+        desc: "Final clues drop to help connect the timeline and expose contradictions.",
+      },
+      {
+        num: "07",
+        title: "Last 5 Min: Secret Vote",
+        desc: "Cast secret votes! 2-killer games run 2 rounds; any tie opens an automatic 3-minute runoff vote.",
+      },
+      {
+        num: "08",
+        title: "Reveal & Winner",
+        desc: "Eliminate all real killers for an Innocent victory; otherwise, the killers win!",
       },
     ],
-    scoreTitle: "Scoring",
-    testimonyTitle: "How to Use Your 4 Dossier Cards (When to Speak)",
+    testimonyTitle: "How to Use Your 4 Dossier Cards",
     testimonyCards: [
       {
         label: "1. Secret Personality & Motive",
-        when: "Eyes Only / Keep Hidden",
-        desc: "Your character's dark side (everyone has one!). Don't confess immediately—use it for roleplay and prepare an excuse if someone digs into it.",
+        when: "Eyes Only / Hide or Bluff",
+        desc: "Your character's dark side. Don't confess right away—use it for roleplay and excuses.",
         color: "border-rose-400/25 bg-rose-950/20 text-rose-300",
       },
       {
-        label: "2. Initial Testimony",
-        when: "Share in Round 1 Opening",
-        desc: "Tell the table where you were and who you saw. Innocents should share honestly to build alibis; Murderers should bend or bluff it smoothly.",
+        label: "2. Opening Testimony",
+        when: "0–15 Min (Share Truthfully)",
+        desc: "Share as written during Round 1 to establish the baseline timeline.",
         color: "border-white/15 bg-black/40 text-zinc-200",
       },
       {
         label: "3. Late Testimony (Mid-Game)",
-        when: "Share After Host Releases Mid-Game Clues",
-        desc: "A crucial detail you just remembered (e.g. who borrowed an item or left a room). Cross-check it against Round 1 claims to expose contradictions!",
+        when: "After Min 15 (Truth or Twist)",
+        desc: "Cross-check against Round 1 claims—or bend it in-character to bait suspects.",
         color: "border-indigo-400/25 bg-indigo-950/25 text-indigo-300",
       },
       {
         label: "4. Optional Secret",
-        when: "Your Choice (Reveal or Hide)",
-        desc: "A double-edged sword—stay silent, announce it, or 🔒 whisper it to an ally to clear innocents or trap the killer, knowing it might put heat on you too.",
+        when: "Anytime (Reveal / Hide / Bluff)",
+        desc: "Double-edged intel—keep silent, expose it publicly, or 🔒 whisper it to allies.",
         color: "border-amber-400/25 bg-amber-950/20 text-amber-300",
       },
     ],
-    scoreInnocent: "Killer caught (most votes): Innocents who voted right earn +1 pt",
-    scoreMurderer: "Killer escapes: Murderer(s) earn +2 pts",
+    scoreTitle: "Scoring",
+    scoreInnocent: "All killers caught: Innocents earn +1 pt each",
+    scoreMurderer: "Killer survives: Killer(s) earn +2 pts each",
     tipsTitle: "Pro Tips",
     tips: [
-      "Everyone has a dark secret and motive — don't vote on motive alone; look for time & location contradictions.",
-      "Your optional secret is a double-edged sword: sharing it can clear innocents or expose a lie, but may draw suspicion to you.",
-      "Use the Notes tab to track where everyone claimed to be at each timestamp.",
+      "Commit to your personality—everyone has dark motives.",
+      "Use the Notes tab to track timestamps and contradictions.",
+      "Use the Discord-style Voice Channel & 🔒 private whispers when playing online.",
     ],
+    outro: "Who is the real killer when everyone acts just like one?",
     closeBtn: "Got it",
   },
   zh: {
-    title: "玩法说明 — Who is a Murder?",
-    subtitle: "剧本杀风格推理聚会游戏，支持线下聚会与在线语音联机（3人以上）",
-    goalTitle: "阵营目标",
-    innocentGoal: "平民：盘时间线、核对证词与线索，找出逻辑漏洞并投出真凶。",
-    murdererGoal: "凶手（1或2人）：编造不在场证明、甩锅误导他人，避免成为最高得票者。",
-    stepsTitle: "游戏流程（4个阶段）",
+    title: "游戏规则 — Who is a Murder?",
+    subtitle: "3–10 人游玩（3–7人 = 1名凶手 | 8–10人 = 2名凶手）",
+    motto: "“你不是侦探，你本身就可能是凶手——毕竟这里有谁是真正的好人呢？”",
+    playerRule: "最多 10 人 • 标准时长 40 分钟",
+    goalTitle: "胜负条件与投票",
+    innocentGoal: "平民阵营：投出真凶（8–10人双凶手局需进行两轮投票，投出全部两名凶手才算获胜）。",
+    murdererGoal: "凶手阵营：飙戏伪装并逃脱指认（只要有凶手存活即获胜；平票自动开启 3 分钟加时决胜投票）。",
+    stepsTitle: "游戏流程（8 步 • 40 分钟）",
     steps: [
       {
         num: "01",
-        title: "创建房间与角色",
-        desc: "房主建房并分享链接或二维码，玩家自由设定昵称、性别、职业、随身物品和表面性格。",
+        title: "选择地点与角色",
+        desc: "房主选定案发地点，玩家设定姓名、性别、职业、性格和随身物品（风格统一更易代入剧情）。",
       },
       {
         num: "02",
-        title: "阅读案情与机密档案",
-        desc: "查看公共时间线，然后切到“身份与秘密线索”逐张点开查看你的阵营、隐藏动机和开局证词。",
+        title: "分配身份并全力飙戏",
+        desc: "系统按人数抽取 1 或 2 名凶手并生成剧本，在 40 分钟内全力扮演角色并揪出真凶。",
       },
       {
         num: "03",
-        title: "推理辩论与发放线索",
-        desc: "通过线下、在线语音频道或悬浮聊天（支持 🔒 私聊）交叉盘问，房主适时发放中期线索与最终线索。",
+        title: "0–15 分钟：开局证词",
+        desc: "查看时间线与死亡时间，按系统给出的开局证词如实陈述。",
       },
       {
         num: "04",
-        title: "秘密投票与真相揭晓",
-        desc: "房主开启秘密投票，全员投完后揭晓凶手与完整逻辑复盘。",
+        title: "第 15 分钟：中期证词",
+        desc: "房主发放中期证词，此时可如实说出，也可按角色性格隐瞒、歪曲或误导你不信任的人。",
+      },
+      {
+        num: "05",
+        title: "第 20 分钟（8–10人）：突发命案！",
+        desc: "房主随机淘汰 1 名平民并触发突发剧情——死者可留 1 句遗言，之后禁言（仍可旁听并参与最终投票）。",
+      },
+      {
+        num: "06",
+        title: "最后 10 分钟：最终线索",
+        desc: "公共最终线索解锁，帮助串联错综复杂的真相。",
+      },
+      {
+        num: "07",
+        title: "最后 5 分钟：秘密投票",
+        desc: "开启秘密投票！双凶手局共投两轮；平票则自动开启 3 分钟决胜投票。",
+      },
+      {
+        num: "08",
+        title: "真相揭晓",
+        desc: "成功投出所有真凶则平民胜，否则凶手直接获胜！",
       },
     ],
-    scoreTitle: "积分规则",
-    testimonyTitle: "4 张档案卡用法（什么时候该说什么？）",
+    testimonyTitle: "4 张档案卡用法",
     testimonyCards: [
       {
         label: "1. 隐藏性格与动机",
-        when: "仅自己可见 / 不要自曝",
-        desc: "角色的阴暗面（全员都有！），不必主动坦白，用来入戏并在被盘问时想好解释。",
+        when: "仅自己可见",
+        desc: "角色的阴暗面（全员都有），不必自曝，用来入戏和应对盘问。",
         color: "border-rose-400/25 bg-rose-950/20 text-rose-300",
       },
       {
         label: "2. 开局证词",
-        when: "第一轮开场发言时讲",
-        desc: "交代案发前后你在哪个区域、见过谁。平民如实分享以建立不在场证明；凶手需顺着它巧妙编造谎言。",
+        when: "0–15 分钟（如实陈述）",
+        desc: "第一轮按内容如实说出，建立全员基础时间线。",
         color: "border-white/15 bg-black/40 text-zinc-200",
       },
       {
         label: "3. 中期补充证词",
-        when: "房主发放中期线索后讲",
-        desc: "你刚想起的关键细节（如谁借过物品、谁离开过房间），拿去和大家第一轮的发言对质抓矛盾！",
+        when: "第 15 分钟后（可如实或飙戏）",
+        desc: "拿去与第一轮发言对质抓矛盾，也可结合性格适度误导对手。",
         color: "border-indigo-400/25 bg-indigo-950/25 text-indigo-300",
       },
       {
         label: "4. 可选秘密",
-        when: "自行把握时机（公开或隐瞒）",
-        desc: "双刃剑信息：可选择保密、公开发言或 🔒 私聊盟友，用来帮好人洗白或戳穿凶手，但也要小心引火烧身。",
+        when: "自由把握时机",
+        desc: "双刃剑信息：可保密、公开或 🔒 私聊盟友。",
         color: "border-amber-400/25 bg-amber-950/20 text-amber-300",
       },
     ],
-    scoreInnocent: "成功抓到凶手（凶手得票最高）：投中凶手的平民各 +1 分",
-    scoreMurderer: "凶手成功逃脱：凶手 +2 分",
-    tipsTitle: "高阶技巧",
+    scoreTitle: "积分规则",
+    scoreInnocent: "抓获全部凶手：平民每人 +1 分",
+    scoreMurderer: "凶手逃脱：凶手每人 +2 分",
+    tipsTitle: "游玩技巧",
     tips: [
-      "全员都有隐藏动机，不要仅凭动机定罪，重点抓时间与地点的逻辑矛盾。",
-      "可选秘密是双刃剑：公开可能帮你洗白或戳穿谎言，但也可能引火烧身。",
-      "善用“个人笔记”记录每个人各时间点的位置。",
+      "大胆入戏，全员都有可疑之处。",
+      "善用“个人笔记”记录时间与位置矛盾。",
+      "线上联机可开启顶部语音频道并使用 🔒 私聊。",
     ],
+    outro: "在一群个个像凶手的人之中，究竟谁才是真正的杀人犯？",
     closeBtn: "知道了",
   },
 };
@@ -252,7 +330,7 @@ export function HowToPlayModal({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[86vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#12121a] shadow-2xl"
+        className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#12121a] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -278,6 +356,12 @@ export function HowToPlayModal({
 
         {/* Scrollable Body */}
         <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5 text-xs leading-relaxed text-zinc-200">
+          {/* Motto Banner */}
+          <div className="rounded-2xl border border-rose-500/30 bg-gradient-to-r from-rose-950/40 to-amber-950/20 p-4 text-center">
+            <p className="font-serif text-sm font-semibold text-rose-100">{content.motto}</p>
+            <p className="mt-1 text-[11px] text-zinc-400">{content.playerRule}</p>
+          </div>
+
           {/* Goals */}
           <div className="rounded-2xl border border-white/10 bg-black/30 p-4">
             <div className="mb-2 flex items-center gap-2 text-sm font-bold text-white">
@@ -290,7 +374,7 @@ export function HowToPlayModal({
             </ul>
           </div>
 
-          {/* Steps */}
+          {/* 8 Steps */}
           <div>
             <div className="mb-2.5 flex items-center gap-2 text-sm font-bold text-white">
               <MessageCircle className="h-4 w-4 text-indigo-400" />
@@ -359,6 +443,8 @@ export function HowToPlayModal({
               ))}
             </ul>
           </div>
+
+          <p className="text-center font-serif text-xs italic text-rose-300">{content.outro}</p>
         </div>
 
         {/* Footer */}

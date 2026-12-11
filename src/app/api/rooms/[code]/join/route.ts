@@ -42,6 +42,12 @@ export async function POST(
     const parsed = JoinSchema.parse(body);
 
     const existing = await listPlayersByRoomId(room.id);
+    if (existing.length >= 10) {
+      return NextResponse.json(
+        { error: "ห้องเต็มแล้ว (รองรับผู้เล่นสูงสุด 10 คน)" },
+        { status: 400 }
+      );
+    }
     if (existing.some((p) => p.name.toLowerCase() === parsed.name.toLowerCase())) {
       return NextResponse.json(
         { error: "มีคนใช้ชื่อนี้ในห้องแล้ว กรุณาใช้ชื่ออื่น" },

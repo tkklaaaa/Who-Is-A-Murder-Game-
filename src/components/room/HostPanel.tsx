@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { Check, Clock, Copy, Play, RotateCcw, Sparkles } from "lucide-react";
+import { Check, Clock, Copy, Play, RotateCcw, Skull, Sparkles } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import type { GameDifficulty, GameStatus, GameTone, PublicRoomView } from "@/lib/types";
 
@@ -16,7 +16,8 @@ interface HostPanelProps {
   murdererCount: 1 | 2;
   setMurdererCount: (n: 1 | 2) => void;
   onStartGame: () => void;
-  onSetPhase: (status: GameStatus) => void;
+  onSetPhase: (status: GameStatus, forceReveal?: boolean) => void;
+  onTriggerMidgameKill: () => void;
   onResetScores: () => void;
   onUpdateSettings: (patch: {
     location?: string;
@@ -37,6 +38,7 @@ export function HostPanel({
   setMurdererCount,
   onStartGame,
   onSetPhase,
+  onTriggerMidgameKill,
   onResetScores,
   onUpdateSettings,
 }: HostPanelProps) {
@@ -94,6 +96,21 @@ export function HostPanel({
 
           {(room.status === "PRIVATE_CLUES" ||
             room.status === "INVESTIGATION_2" ||
+            room.status === "BRIEFING") &&
+            room.players.length >= 8 &&
+            !room.midgame_kill && (
+              <button
+                onClick={onTriggerMidgameKill}
+                disabled={busyAction}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-600/20 px-3.5 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-600/35"
+              >
+                <Skull className="h-3.5 w-3.5" />
+                {t.midgameKillBtn}
+              </button>
+            )}
+
+          {(room.status === "PRIVATE_CLUES" ||
+            room.status === "INVESTIGATION_2" ||
             room.status === "BRIEFING") && (
             <button
               onClick={() => onSetPhase("FINAL_CLUE")}
@@ -118,13 +135,24 @@ export function HostPanel({
             )}
 
           {room.status === "VOTING" && (
-            <button
-              onClick={() => onSetPhase("REVEAL")}
-              disabled={busyAction}
-              className="rounded-xl bg-gradient-to-r from-rose-600 to-rose-500 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-rose-600/20 transition hover:brightness-110"
-            >
-              {t.closeVoteReveal}
-            </button>
+            <>
+              <button
+                onClick={() => onSetPhase("REVEAL", false)}
+                disabled={busyAction}
+                className="rounded-xl bg-gradient-to-r from-rose-600 to-rose-500 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-rose-600/20 transition hover:brightness-110"
+              >
+                {room.voting_state?.total_rounds === 2 && room.voting_state.round === 1
+                  ? t.closeVoteNext
+                  : t.closeVoteReveal}
+              </button>
+              <button
+                onClick={() => onSetPhase("REVEAL", true)}
+                disabled={busyAction}
+                className="rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-zinc-300 transition hover:bg-white/10"
+              >
+                {t.forceRevealBtn}
+              </button>
+            </>
           )}
 
           {room.status === "REVEAL" && (
@@ -250,10 +278,10 @@ export function HostPanel({
               </button>
               <button
                 type="button"
-                disabled={room.players.length < 5}
+                disabled={room.players.length < 8}
                 onClick={() => setMurdererCount(2)}
                 className={`rounded-xl border px-3 py-1 text-[11px] font-medium transition ${
-                  murdererCount === 2 && room.players.length >= 5
+                  murdererCount === 2 && room.players.length >= 8
                     ? "border-rose-500/70 bg-rose-500/15 text-rose-200"
                     : "border-white/10 bg-black/40 text-zinc-400 hover:text-zinc-200"
                 } disabled:opacity-40`}
@@ -267,7 +295,7 @@ export function HostPanel({
                 <Clock className="h-3 w-3" />
                 {t.durationLabel}:
               </span>
-              {[10, 15, 20, 30, 45, 60].map((mins) => (
+              {[15, 20, 30, 40, 45, 60].map((mins) => (
                 <button
                   key={mins}
                   type="button"

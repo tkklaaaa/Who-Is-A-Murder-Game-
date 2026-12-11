@@ -24,6 +24,7 @@ const PatchMeSchema = z.object({
   item: z.string().trim().min(1).max(50).optional(),
   gender: z.enum(PLAYER_GENDERS).optional(),
   personality: z.string().trim().max(80).optional(),
+  last_words: z.string().trim().min(1).max(160).optional(),
 });
 
 export async function GET(
@@ -125,6 +126,32 @@ export async function PATCH(
 
     const body = await request.json();
     const parsed = PatchMeSchema.parse(body);
+
+    if (parsed.last_words !== undefined) {
+      const kill = room.public_case?.midgame_kill;
+      if (!kill || kill.player_id !== player.id) {
+        return NextResponse.json(
+          { error: "เฉพาะผู้เล่นที่ถูกสังหารกลางเกมเท่านั้นที่ส่งคำสั่งเสียได้" },
+          { status: 403 }
+        );
+      }
+      if (kill.last_words) {
+        return NextResponse.json(
+          { error: "คุณส่งคำสั่งเสียไปแล้ว (ส่งได้ 1 ประโยคเท่านั้น)" },
+          { status: 400 }
+        );
+      }
+      await updateRoomByCode(code, {
+        public_case: {
+          ...(room.public_case ?? {}),
+          midgame_kill: {
+            ...kill,
+            last_words: parsed.last_words,
+          },
+        },
+      });
+      return NextResponse.json({ ok: true });
+    }
 
     const isUpdatingProfile =
       parsed.name !== undefined ||

@@ -37,7 +37,8 @@ export async function POST(
     const body = await request.json().catch(() => ({}));
     const language =
       body?.language === "en" || body?.language === "zh" ? body.language : "th";
-    const requestedMurderers = body?.murdererCount === 2 && players.length >= 5 ? 2 : 1;
+    const requestedMurderers =
+      players.length >= 8 ? 2 : body?.murdererCount === 2 && players.length >= 8 ? 2 : 1;
 
     await updateRoomByCode(code, { status: "GENERATING" });
 
