@@ -184,6 +184,10 @@ const TRANSLATIONS = {
     voiceOnlineCount: "คนในสาย",
     voiceMicError: "ไม่สามารถเข้าถึงไมโครโฟนได้ กรุณาอนุญาตการใช้ไมค์ในเบราว์เซอร์",
     voiceConfigError: "ยังไม่ได้ตั้งค่า Supabase Realtime สำหรับห้องเสียง",
+    leaveConfirmTitle: "ยืนยันการกลับหน้าหลัก?",
+    leaveConfirmDesc: "คุณกำลังอยู่ในห้องเกม หากออกตอนนี้สายเสียงจะถูกตัด (ใช้รหัสห้องกลับเข้ามาใหม่ได้)",
+    leaveConfirmStay: "อยู่ต่อ",
+    leaveConfirmExit: "กลับหน้าหลัก",
   },
   en: {
     home: "Home",
@@ -363,6 +367,10 @@ const TRANSLATIONS = {
     voiceOnlineCount: "in voice",
     voiceMicError: "Microphone access denied. Please allow mic permission in your browser.",
     voiceConfigError: "Supabase Realtime is not configured for voice chat.",
+    leaveConfirmTitle: "Return to Home?",
+    leaveConfirmDesc: "You are currently in a game room. Leaving will disconnect voice chat (you can rejoin with the room code).",
+    leaveConfirmStay: "Stay",
+    leaveConfirmExit: "Leave Room",
   },
   zh: {
     home: "首页",
@@ -541,6 +549,10 @@ const TRANSLATIONS = {
     voiceOnlineCount: "人在线",
     voiceMicError: "无法访问麦克风，请在浏览器中允许麦克风权限。",
     voiceConfigError: "尚未配置 Supabase Realtime 语音服务。",
+    leaveConfirmTitle: "确认返回首页？",
+    leaveConfirmDesc: "你正在游戏房间中，离开将断开语音通话（可凭房间号重新加入）。",
+    leaveConfirmStay: "留下",
+    leaveConfirmExit: "确认离开",
   },
 } as const;
 

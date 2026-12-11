@@ -93,6 +93,20 @@ export default function RoomPage() {
     return () => clearInterval(id);
   }, [fetchState]);
 
+  const isPlaying = Boolean(
+    room && room.status !== "LOBBY" && room.status !== "REVEAL" && (me || hostToken)
+  );
+
+  useEffect(() => {
+    if (!isPlaying) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [isPlaying]);
+
   async function handleJoin(payload: {
     name: string;
     role: string;
@@ -349,7 +363,7 @@ export default function RoomPage() {
 
   return (
     <div className="min-h-screen pb-16">
-      <Navbar showHomeLink />
+      <Navbar showHomeLink confirmLeave={Boolean((me || isHost) && room.status !== "REVEAL")} />
 
       <main className="mx-auto max-w-5xl px-4 py-6">
         <header className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-white/10 bg-zinc-900/50 p-5 backdrop-blur-xl">
