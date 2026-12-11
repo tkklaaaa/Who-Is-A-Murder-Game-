@@ -126,6 +126,7 @@ export interface PublicCaseData {
   chat_messages?: ChatMessage[];
   midgame_kill?: MidgameKill | null;
   voting_state?: VotingState | null;
+  killers_know_each_other?: boolean;
 }
 
 export interface VoteResultSummary {
@@ -207,6 +208,7 @@ export interface PublicRoomView {
   chat_messages: ChatMessage[];
   midgame_kill?: MidgameKill | null;
   voting_state?: VotingState | null;
+  killers_know_each_other?: boolean;
   solution: SolutionData | null;
   storage_mode: "supabase" | "memory";
   lan_ip?: string | null;

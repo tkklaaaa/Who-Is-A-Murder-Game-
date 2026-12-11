@@ -91,6 +91,7 @@ export async function GET(
       chat_messages: room.public_case?.chat_messages ?? [],
       midgame_kill: room.public_case?.midgame_kill ?? null,
       voting_state: room.public_case?.voting_state ?? null,
+      killers_know_each_other: room.public_case?.killers_know_each_other ?? true,
       solution:
         isReveal && room.solution
           ? { ...room.solution, direct_messages: undefined }

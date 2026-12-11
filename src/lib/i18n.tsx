@@ -200,6 +200,9 @@ const TRANSLATIONS = {
     killedTag: "ถูกสังหารกลางเกม",
     closeVoteNext: "สรุปผลโหวตรอบนี้",
     forceRevealBtn: "เฉลยทันที",
+    killerModeLabel: "โหมดฆาตกร 2 คน",
+    killersKnowMode: "ฆาตกรรู้กัน",
+    killersBlindMode: "ฆาตกรไม่รู้กัน",
   },
   en: {
     home: "Home",
@@ -395,6 +398,9 @@ const TRANSLATIONS = {
     killedTag: "Killed Mid-Game",
     closeVoteNext: "Tally This Round",
     forceRevealBtn: "Reveal Now",
+    killerModeLabel: "2-Killer Mode",
+    killersKnowMode: "Killers Know Each Other",
+    killersBlindMode: "Blind Killers (Don't Know)",
   },
   zh: {
     home: "首页",
@@ -589,6 +595,9 @@ const TRANSLATIONS = {
     killedTag: "中途遇害",
     closeVoteNext: "结算本轮投票",
     forceRevealBtn: "直接揭晓",
+    killerModeLabel: "双凶手模式",
+    killersKnowMode: "凶手互知身份",
+    killersBlindMode: "凶手互不知情",
   },
 } as const;
 

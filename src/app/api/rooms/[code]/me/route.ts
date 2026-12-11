@@ -55,7 +55,7 @@ export async function GET(
     );
 
     let coMurderers: string[] | undefined;
-    if (player.is_murderer) {
+    if (player.is_murderer && room.public_case?.killers_know_each_other !== false) {
       const allPlayers = await listPlayersByRoomId(room.id);
       const others = allPlayers
         .filter((p) => p.is_murderer && p.id !== player.id)

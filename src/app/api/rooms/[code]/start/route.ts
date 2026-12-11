@@ -39,6 +39,7 @@ export async function POST(
       body?.language === "en" || body?.language === "zh" ? body.language : "th";
     const requestedMurderers =
       players.length >= 8 ? 2 : body?.murdererCount === 2 && players.length >= 8 ? 2 : 1;
+    const killersKnowEachOther = body?.killersKnowEachOther !== false;
 
     await updateRoomByCode(code, { status: "GENERATING" });
 
@@ -64,7 +65,8 @@ export async function POST(
         murderers,
         language,
         customPersonalities,
-        customGenders
+        customGenders,
+        killersKnowEachOther
       );
 
       await Promise.all(
@@ -114,6 +116,7 @@ export async function POST(
           timeline: generated.timeline,
           global_clues: generated.global_clues,
           public_profiles: publicProfiles,
+          killers_know_each_other: killersKnowEachOther,
         },
         solution: {
           ground_truth: generated.ground_truth,
