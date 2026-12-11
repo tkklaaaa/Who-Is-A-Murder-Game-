@@ -90,6 +90,7 @@ export interface PublicProfile {
 export interface ChatMessage {
   id: string;
   sender_name: string;
+  recipient_name?: string | null;
   text: string;
   created_at: string;
 }
@@ -110,9 +111,10 @@ export interface VoteResultSummary {
 }
 
 export interface SolutionData {
-  ground_truth: GeneratedCase["ground_truth"];
-  private_clues: GeneratedCase["private_clues"];
+  ground_truth?: GeneratedCase["ground_truth"];
+  private_clues?: GeneratedCase["private_clues"];
   player_dossiers?: CharacterDossier[];
+  direct_messages?: ChatMessage[];
   vote_result?: VoteResultSummary;
 }
 
@@ -201,4 +203,5 @@ export interface PlayerPrivateView {
   notes: string;
   voted_for_id: string | null;
   score: number;
+  direct_messages?: ChatMessage[];
 }

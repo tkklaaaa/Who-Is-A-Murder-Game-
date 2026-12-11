@@ -5,6 +5,7 @@ import { getPlayerByToken, getRoomByCode, updateRoomByCode } from "@/lib/store";
 
 const ChatSchema = z.object({
   text: z.string().trim().min(1).max(300),
+  recipient_name: z.string().trim().min(1).max(30).nullable().optional(),
 });
 
 export async function POST(
@@ -43,25 +44,35 @@ export async function POST(
     }
 
     const body = await request.json();
-    const { text } = ChatSchema.parse(body);
+    const { text, recipient_name } = ChatSchema.parse(body);
 
-    const existingMessages = room.public_case?.chat_messages ?? [];
-    const nextMessages = [
-      ...existingMessages,
-      {
-        id: crypto.randomUUID(),
-        sender_name: senderName,
-        text,
-        created_at: new Date().toISOString(),
-      },
-    ].slice(-100);
+    const message = {
+      id: crypto.randomUUID(),
+      sender_name: senderName,
+      recipient_name: recipient_name ?? null,
+      text,
+      created_at: new Date().toISOString(),
+    };
 
-    await updateRoomByCode(code, {
-      public_case: {
-        ...(room.public_case ?? {}),
-        chat_messages: nextMessages,
-      },
-    });
+    if (recipient_name) {
+      const existingDms = room.solution?.direct_messages ?? [];
+      const nextDms = [...existingDms, message].slice(-150);
+      await updateRoomByCode(code, {
+        solution: {
+          ...(room.solution ?? {}),
+          direct_messages: nextDms,
+        },
+      });
+    } else {
+      const existingMessages = room.public_case?.chat_messages ?? [];
+      const nextMessages = [...existingMessages, message].slice(-100);
+      await updateRoomByCode(code, {
+        public_case: {
+          ...(room.public_case ?? {}),
+          chat_messages: nextMessages,
+        },
+      });
+    }
 
     return NextResponse.json({ ok: true });
   } catch (err) {

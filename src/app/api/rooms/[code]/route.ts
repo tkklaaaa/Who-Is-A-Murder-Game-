@@ -87,7 +87,10 @@ export async function GET(
       timeline: room.public_case?.timeline ?? [],
       global_clues: showGlobalClues ? room.public_case?.global_clues ?? [] : [],
       chat_messages: room.public_case?.chat_messages ?? [],
-      solution: isReveal ? room.solution : null,
+      solution:
+        isReveal && room.solution
+          ? { ...room.solution, direct_messages: undefined }
+          : null,
       storage_mode: getStorageMode(),
       lan_ip: getLanIp(),
     };

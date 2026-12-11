@@ -6,7 +6,7 @@ import type { PublicRoomView } from "@/lib/types";
 
 export function RevealSection({ room }: { room: PublicRoomView }) {
   const { t } = useLanguage();
-  if (!room.solution) return null;
+  if (!room.solution?.ground_truth) return null;
 
   return (
     <section className="rounded-3xl border border-rose-500/40 bg-gradient-to-b from-rose-950/35 to-zinc-900/80 p-6 backdrop-blur-xl">

@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { AlertTriangle, Sparkles } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { TimerDisplay } from "@/components/TimerDisplay";
+import { FloatingChat } from "@/components/room/FloatingChat";
 import { GameTabsView } from "@/components/room/GameTabsView";
 import { HostPanel } from "@/components/room/HostPanel";
 import { LobbyView } from "@/components/room/LobbyView";
@@ -31,7 +32,7 @@ export default function RoomPage() {
   const [playerToken, setPlayerToken] = useState<string | null>(null);
 
   const [joining, setJoining] = useState(false);
-  const [activeTab, setActiveTab] = useState<"secret" | "timeline" | "notes" | "chat">("timeline");
+  const [activeTab, setActiveTab] = useState<"secret" | "timeline" | "notes">("timeline");
   const [notesDraft, setNotesDraft] = useState("");
   const [notesSaved, setNotesSaved] = useState(false);
   const [busyAction, setBusyAction] = useState(false);
@@ -291,7 +292,7 @@ export default function RoomPage() {
     await fetchState();
   }
 
-  async function handleSendChat(text: string) {
+  async function handleSendChat(text: string, recipientName?: string | null) {
     setError(null);
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (playerToken) headers["x-player-token"] = playerToken;
@@ -300,7 +301,7 @@ export default function RoomPage() {
     const res = await fetch(`/api/rooms/${code}/chat`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, recipient_name: recipientName ?? null }),
     });
     const data = await res.json();
     if (!res.ok) {
@@ -419,14 +420,12 @@ export default function RoomPage() {
             <GameTabsView
               room={room}
               me={me}
-              isHost={isHost}
               activeTab={activeTab}
               setActiveTab={setActiveTab}
               notesDraft={notesDraft}
               setNotesDraft={setNotesDraft}
               notesSaved={notesSaved}
               onSaveNotes={handleSaveNotes}
-              onSendChat={handleSendChat}
             />
 
             {room.status === "VOTING" && (
@@ -437,6 +436,15 @@ export default function RoomPage() {
           </div>
         )}
       </main>
+
+      <FloatingChat
+        publicMessages={room.chat_messages}
+        directMessages={me?.direct_messages ?? []}
+        players={room.players}
+        myName={me ? me.name : isHost ? "Host" : undefined}
+        canSend={Boolean(me || isHost)}
+        onSend={handleSendChat}
+      />
     </div>
   );
 }

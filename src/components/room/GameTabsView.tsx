@@ -7,39 +7,33 @@ import {
   EyeOff,
   FileText,
   KeyRound,
-  MessageSquare,
   ShieldAlert,
   Skull,
   Users,
 } from "lucide-react";
-import { ChatBox } from "@/components/room/ChatBox";
 import { useLanguage } from "@/lib/i18n";
 import type { PlayerPrivateView, PublicRoomView } from "@/lib/types";
 
 interface GameTabsViewProps {
   room: PublicRoomView;
   me: PlayerPrivateView | null;
-  isHost: boolean;
-  activeTab: "secret" | "timeline" | "notes" | "chat";
-  setActiveTab: (tab: "secret" | "timeline" | "notes" | "chat") => void;
+  activeTab: "secret" | "timeline" | "notes";
+  setActiveTab: (tab: "secret" | "timeline" | "notes") => void;
   notesDraft: string;
   setNotesDraft: (v: string) => void;
   notesSaved: boolean;
   onSaveNotes: () => void;
-  onSendChat: (text: string) => Promise<void>;
 }
 
 export function GameTabsView({
   room,
   me,
-  isHost,
   activeTab,
   setActiveTab,
   notesDraft,
   setNotesDraft,
   notesSaved,
   onSaveNotes,
-  onSendChat,
 }: GameTabsViewProps) {
   const { t } = useLanguage();
   const [revealRole, setRevealRole] = useState(false);
@@ -90,22 +84,6 @@ export function GameTabsView({
           >
             <FileText className="h-4 w-4" />
             {t.tabNotes}
-          </button>
-          <button
-            onClick={() => setActiveTab("chat")}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold transition sm:text-sm ${
-              activeTab === "chat"
-                ? "bg-emerald-600 text-white"
-                : "text-zinc-400 hover:text-zinc-200"
-            }`}
-          >
-            <MessageSquare className="h-4 w-4" />
-            <span>{t.tabChat}</span>
-            {room.chat_messages.length > 0 && (
-              <span className="rounded-full bg-black/30 px-1.5 py-0.5 text-[10px]">
-                {room.chat_messages.length}
-              </span>
-            )}
           </button>
         </div>
       )}
@@ -423,24 +401,6 @@ export function GameTabsView({
             {t.saveNotes}
           </button>
         </section>
-      )}
-
-      {me && activeTab === "chat" && (
-        <ChatBox
-          messages={room.chat_messages}
-          myName={me.name}
-          canSend
-          onSend={onSendChat}
-        />
-      )}
-
-      {!me && (
-        <ChatBox
-          messages={room.chat_messages}
-          myName={isHost ? "Host" : undefined}
-          canSend={isHost}
-          onSend={onSendChat}
-        />
       )}
 
       {(!me || activeTab === "timeline") && (

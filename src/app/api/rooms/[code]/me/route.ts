@@ -82,6 +82,11 @@ export async function GET(
       notes: player.notes,
       voted_for_id: player.voted_for_id,
       score: player.score ?? 0,
+      direct_messages: (room.solution?.direct_messages ?? []).filter(
+        (m) =>
+          m.sender_name.toLowerCase() === player.name.toLowerCase() ||
+          m.recipient_name?.toLowerCase() === player.name.toLowerCase()
+      ),
     };
 
     return NextResponse.json(view);
