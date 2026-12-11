@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { Check, Copy, Play, RotateCcw, Sparkles } from "lucide-react";
+import { Check, Clock, Copy, Play, RotateCcw, Sparkles } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import type { GameDifficulty, GameStatus, GameTone, PublicRoomView } from "@/lib/types";
 
@@ -22,6 +22,7 @@ interface HostPanelProps {
     location?: string;
     difficulty?: GameDifficulty;
     tone?: GameTone;
+    duration_minutes?: number;
   }) => void;
 }
 
@@ -233,31 +234,54 @@ export function HostPanel({
             </div>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
-            <span className="text-[11px] text-zinc-400">{t.murdererCountLabel}:</span>
-            <button
-              type="button"
-              onClick={() => setMurdererCount(1)}
-              className={`rounded-xl border px-3 py-1 text-[11px] font-medium transition ${
-                murdererCount === 1
-                  ? "border-rose-500/70 bg-rose-500/15 text-rose-200"
-                  : "border-white/10 bg-black/40 text-zinc-400 hover:text-zinc-200"
-              }`}
-            >
-              {t.oneMurderer}
-            </button>
-            <button
-              type="button"
-              disabled={room.players.length < 5}
-              onClick={() => setMurdererCount(2)}
-              className={`rounded-xl border px-3 py-1 text-[11px] font-medium transition ${
-                murdererCount === 2 && room.players.length >= 5
-                  ? "border-rose-500/70 bg-rose-500/15 text-rose-200"
-                  : "border-white/10 bg-black/40 text-zinc-400 hover:text-zinc-200"
-              } disabled:opacity-40`}
-            >
-              {t.twoMurderers}
-            </button>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] text-zinc-400">{t.murdererCountLabel}:</span>
+              <button
+                type="button"
+                onClick={() => setMurdererCount(1)}
+                className={`rounded-xl border px-3 py-1 text-[11px] font-medium transition ${
+                  murdererCount === 1
+                    ? "border-rose-500/70 bg-rose-500/15 text-rose-200"
+                    : "border-white/10 bg-black/40 text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                {t.oneMurderer}
+              </button>
+              <button
+                type="button"
+                disabled={room.players.length < 5}
+                onClick={() => setMurdererCount(2)}
+                className={`rounded-xl border px-3 py-1 text-[11px] font-medium transition ${
+                  murdererCount === 2 && room.players.length >= 5
+                    ? "border-rose-500/70 bg-rose-500/15 text-rose-200"
+                    : "border-white/10 bg-black/40 text-zinc-400 hover:text-zinc-200"
+                } disabled:opacity-40`}
+              >
+                {t.twoMurderers}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
+                <Clock className="h-3 w-3" />
+                {t.durationLabel}:
+              </span>
+              {[10, 15, 20, 30, 45, 60].map((mins) => (
+                <button
+                  key={mins}
+                  type="button"
+                  onClick={() => onUpdateSettings({ duration_minutes: mins })}
+                  className={`rounded-xl border px-2.5 py-1 text-[11px] font-medium transition ${
+                    room.duration_minutes === mins
+                      ? "border-amber-400/70 bg-amber-400/15 text-amber-200"
+                      : "border-white/10 bg-black/40 text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  {mins} {t.minutes}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       )}

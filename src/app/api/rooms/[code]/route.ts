@@ -13,6 +13,7 @@ const UpdateRoomSettingsSchema = z.object({
   location: z.string().trim().min(1).max(100).optional(),
   difficulty: z.enum(GAME_DIFFICULTIES).optional(),
   tone: z.enum(GAME_TONES).optional(),
+  duration_minutes: z.number().int().min(5).max(120).optional(),
 });
 
 function getLanIp(): string | null {
@@ -131,6 +132,9 @@ export async function PATCH(
       ...(parsed.location !== undefined ? { location: parsed.location } : {}),
       ...(parsed.difficulty !== undefined ? { difficulty: parsed.difficulty } : {}),
       ...(parsed.tone !== undefined ? { tone: parsed.tone } : {}),
+      ...(parsed.duration_minutes !== undefined
+        ? { duration_minutes: parsed.duration_minutes }
+        : {}),
     });
 
     return NextResponse.json({ ok: true });

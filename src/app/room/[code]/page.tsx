@@ -227,6 +227,7 @@ export default function RoomPage() {
     location?: string;
     difficulty?: GameDifficulty;
     tone?: GameTone;
+    duration_minutes?: number;
   }) {
     if (!hostToken) return;
     setError(null);
