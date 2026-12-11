@@ -35,6 +35,14 @@ export const CharacterDossierSchema = z.object({
 export type CharacterDossier = z.infer<typeof CharacterDossierSchema>;
 
 export const GeneratedCaseSchema = z.object({
+  location_analysis: z
+    .object({
+      setting_type: z.string(),
+      sub_areas: z.array(z.string()),
+      realistic_time_range: z.string(),
+      possible_incidents: z.string(),
+    })
+    .optional(),
   ground_truth: z.object({
     murderer_name: z.string(),
     motive_or_accident: z.string(),

@@ -33,6 +33,19 @@ const DIFFICULTY_INSTRUCTIONS: Record<GameDifficulty, string> = {
 const GEMINI_RESPONSE_SCHEMA = {
   type: "OBJECT",
   properties: {
+    location_analysis: {
+      type: "OBJECT",
+      properties: {
+        setting_type: { type: "STRING" },
+        sub_areas: {
+          type: "ARRAY",
+          items: { type: "STRING" },
+        },
+        realistic_time_range: { type: "STRING" },
+        possible_incidents: { type: "STRING" },
+      },
+      required: ["setting_type", "sub_areas", "realistic_time_range", "possible_incidents"],
+    },
     ground_truth: {
       type: "OBJECT",
       properties: {
@@ -126,6 +139,7 @@ const GEMINI_RESPONSE_SCHEMA = {
     },
   },
   required: [
+    "location_analysis",
     "ground_truth",
     "victim",
     "timeline",
@@ -200,6 +214,13 @@ ${playersJson}
 - **ของติดตัวถูกส่งต่อ/ทำหาย/ยืมได้เฉพาะเมื่อมีที่มาชัดเจนในคำให้การ** ห้ามสลับของติดตัวมั่วโดยไม่มีเหตุผล
 
 กฎเหล็กในการแต่งเรื่อง:
+0. **วิเคราะห์สถานที่ก่อนแต่งเรื่อง (location_analysis — สำคัญมาก!)**:
+   - ก่อนเริ่มคิดคดี ให้วิเคราะห์สถานที่ "${location}" ออกมาเป็น:
+     - setting_type: ประเภทและบรรยากาศจริงของสถานที่นี้
+     - sub_areas: โซนหรือห้องย่อยที่สมจริง 4-6 จุด (เช่น ถ้ารถไฟ = ตู้เสบียง, ตู้พักส่วนตัว, ห้องเครื่อง, ทางเดินเชื่อมโบกี้; ถ้าโรงพยาบาล = ห้องจ่ายยา, ห้องเวชระเบียน, ICU, ลิฟต์ขนผู้ป่วย; ถ้าผับ = เคาน์เตอร์บาร์, โซน VIP, บูธดีเจ, ซอยข้างร้าน)
+     - realistic_time_range: ช่วงเวลาที่สมเหตุสมผลกับสถานที่นี้จริงๆ (ห้ามตื่นกินข้าวเช้าในผับ!)
+     - possible_incidents: เหตุการณ์เฉพาะทางที่เกิดขึ้นได้จริงในสถานที่นี้ (เช่น รถไฟขัดข้องหยุดกลางรางไฟดับ, คัตเอาต์ไฟสำรองตัด, เครื่องเสียงช็อต)
+   - **ทุกเหตุการณ์ใน timeline, สภาพศพ, คำให้การทุกคน และคำใบ้รวม ต้องอ้างอิงและเกิดขึ้นใน sub_areas และ realistic_time_range ที่วิเคราะห์ไว้เท่านั้น ห้ามหลุดธีมสถานที่เด็ดขาด!**
 1. ผู้เสียชีวิตต้องเป็นตัวละครสมมุติ (NPC) ที่เข้ากับสถานที่ ห้ามฆ่าผู้เล่นคนใดคนหนึ่งในรายชื่อ สภาพศพต้องมีเบาะแสแปลกๆ 2-3 อย่าง (เช่น อาวุธที่ตกอยู่, เครื่องดื่มกลิ่นแปลก, สิ่งของที่หายไป)
 2. คิด ground_truth ให้จบและสมเหตุสมผลก่อนเป็นอันดับแรก (murderer_name ต้องระบุชื่อฆาตกรครบ: "${murdererNamesStr}") — ข้อมูลใน ground_truth ซ่อนไว้เฉลยตอนจบเท่านั้น
 3. **กฎห้ามสปอยล์ใน timeline (สำคัญที่สุด)**:
