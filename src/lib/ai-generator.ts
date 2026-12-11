@@ -806,6 +806,76 @@ ${JSON.stringify(parsed.global_clues, null, 2)}
         }
       }
 
+      // Deterministic safety net: guarantee global_clues NEVER leak murderer identity in medium/hard
+      if (difficulty !== "easy") {
+        const forbiddenTokens = new Set<string>(["dna", "ดีเอ็นเอ", "อัลบิเท็จ", "ของฆาตกร"]);
+        for (const raw of [murderer.name, murderer.role, murderer.item]) {
+          const clean = raw.trim().toLowerCase();
+          if (clean.length >= 2) forbiddenTokens.add(clean);
+          for (const part of clean.split(/[\s,()\/]+/)) {
+            if (part.length >= 3) forbiddenTokens.add(part);
+          }
+        }
+
+        const safeReplacementClues =
+          language === "en"
+            ? [
+                {
+                  title: "Tampered Wall Clock",
+                  detail: `The clock near the scene was set 20 minutes fast, throwing off everyone's sense of when the noise happened.`,
+                },
+                {
+                  title: "Freshly Rinsed Sink",
+                  detail: `The back sink drain still had murky water shortly after ${parsed.victim.time_of_death}, suggesting someone washed up in a hurry.`,
+                },
+                {
+                  title: "Missing Spare Key",
+                  detail: `The spare key to ${location} vanished before ${parsed.victim.time_of_death} and reappeared right before the body was found.`,
+                },
+              ]
+            : language === "zh"
+            ? [
+                {
+                  title: "被拨快的时钟",
+                  detail: `案发地附近的时钟被人拨快了二十分钟，导致大家对巨响时间的判断出现偏差。`,
+                },
+                {
+                  title: "刚冲洗过的洗手池",
+                  detail: `在 ${parsed.victim.time_of_death} 后不久，后方洗手池排水口仍留有浑浊水渍，似乎有人仓促洗过手。`,
+                },
+                {
+                  title: "失而复得的备用钥匙",
+                  detail: `${location} 的备用钥匙在案发前不翼而飞，直到发现尸体前才悄悄回到原位。`,
+                },
+              ]
+            : [
+                {
+                  title: "นาฬิกาที่ถูกหมุนเวลา",
+                  detail: `นาฬิกาใน${location}ถูกหมุนเข็มให้เดินคลาดเคลื่อนไป 20 นาที ทำให้ช่วงเวลาที่ได้ยินเสียงดังอาจไม่ใช่เวลาตายจริง`,
+                },
+                {
+                  title: "คราบน้ำในอ่างล้างมือหลังห้อง",
+                  detail: `ท่ออ่างล้างมือมีคราบน้ำขุ่นเพิ่งถูกล้างออกหมาดๆ หลังเวลา ${parsed.victim.time_of_death} แต่ไม่มีใครยอมรับว่าไปล้างมือ`,
+                },
+                {
+                  title: "กุญแจสำรองที่หายแล้วโผล่คืน",
+                  detail: `กุญแจสำรองของ${location}หายไปจากจุดเก็บก่อนเกิดเหตุ และเพิ่งถูกนำมาวางคืนก่อนเวลาพบศพ (${parsed.victim.discovery_time})`,
+                },
+              ];
+
+        let safeIdx = 0;
+        parsed.global_clues = parsed.global_clues.map((c) => {
+          const text = `${c.title} ${c.detail}`.toLowerCase();
+          const leaked = Array.from(forbiddenTokens).some((tok) => text.includes(tok));
+          if (leaked) {
+            const replacement = safeReplacementClues[safeIdx % safeReplacementClues.length];
+            safeIdx += 1;
+            return replacement;
+          }
+          return c;
+        });
+      }
+
       return { generated: parsed, source: "gemini" };
     }
 
