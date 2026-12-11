@@ -290,7 +290,7 @@ export function GameTabsView({
           {room.global_clues.length > 0 && (
             <section className="rounded-3xl border border-amber-400/25 bg-amber-500/[0.04] p-6 backdrop-blur-xl">
               <h2 className="mb-4 text-lg font-bold text-amber-200">{t.globalCluesTitle}</h2>
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-2">
                 {room.global_clues.map((c, idx) => (
                   <div
                     key={idx}
