@@ -160,9 +160,14 @@ ${playersJson}
 2. คิด ground_truth ให้จบและสมเหตุสมผลก่อนเป็นอันดับแรก (ฆ่าตอนไหน ด้วยอะไร ใครอยู่ที่ไหน และฆาตกรใช้อะไรกลบเกลื่อนหรือเกิดอุบัติเหตุยังไง) — **ข้อมูลใน ground_truth จะถูกซ่อนไว้เฉลยตอนจบเกมเท่านั้น**
 3. **กฎห้ามสปอยล์ใน timeline (สำคัญที่สุด)**:
    - timeline คือ "ข้อมูลสาธารณะที่ผู้เล่นทุกคนอ่านตั้งแต่ต้นเกม"
+   - **ห้ามรวมทุกคนไว้ในบรรทัดเดียว!** ห้ามเขียนสรุปรวมว่า "ทุกคนมาถึง ก ทำ X, ข ทำ Y, ค ทำ Z" ในข้อเดียว ให้กระจายผู้เล่นแต่ละคนออกไปมีซีนแยกในหลายช่วงเวลา
+   - **จำนวนเหตุการณ์ขั้นต่ำตามความยาก**:
+     - ระดับง่าย (`easy`): 7-9 เหตุการณ์
+     - ระดับกลาง (`medium`): 11-14 เหตุการณ์
+     - ระดับยาก (`hard`): **15-20 เหตุการณ์ (แบ่งเป็น วันที่ 1 และ วันที่ 2 อย่างละเอียดเหมือนบทหนังสั้น)**
+   - **ความละเอียดแต่ละเหตุการณ์**: เขียนบรรยายให้มีมิติ 2-3 ประโยคต่อเหตุการณ์ (บอกสถานที่ย่อย, กิจกรรม, ความสัมพันธ์, ใครอยู่กับใคร, ใครทะเลาะกับผู้ตาย, ใครหายตัวไปไหนกี่โมง) เพื่อให้ผู้เล่นมีข้อมูลไปเทียบ Alibi และจับผิดกันได้จริง
    - **ห้าม**เขียนฉากฆาตกรรม ฉากอุบัติเหตุที่ทำให้ผู้ตายเสียชีวิต ห้ามใช้คำว่า "ทำทีเป็น..." และ**ห้าม**เฉลยหรือบอกใบ้ตรงๆ ใน timeline ว่า ${murderer.name} เป็นคนทำ
    - ในช่วงเวลาตาย ให้เขียนแค่เหตุการณ์ปกติที่ทำให้หลายคนไม่มีพยานยืนยันเวลา (เช่น ทุกคนแยกย้ายกันไปทำกิจกรรมของตัวเอง, มีเสียงดังปริศนา, หรือไฟดับ) แล้วข้ามไปที่เหตุการณ์ "พบศพ" โดยไม่บอกว่าใครฆ่า
-   - สร้าง 8-12 เหตุการณ์ เรียงลำดับเวลาให้ถูกต้อง โดยให้ผู้เล่นทุกคนมีกิจกรรมที่เชื่อมโยงกับสถานที่ "อาชีพ" และ "ของที่พกติดตัว"
 4. สร้าง private_clues ให้ผู้เล่นทุกคน คนละ 1 ข้อ (player_name ต้องตรงกับรายชื่อเป๊ะๆ):
    - **ห้ามสลับของติดตัว**: ตัวละครแต่ละคนต้องถือ/ใช้เฉพาะของติดตัวของตัวเองตามรายชื่อข้างบนเท่านั้น ห้ามเขียนให้คนหนึ่งไปถือของติดตัวของอีกคนเด็ดขาด
    - **ห้ามชี้เป้าฆาตกรง่ายเกินไป**: ห้ามบรรยายลักษณะเฉพาะตัวหรือของติดตัวของฆาตกร (เช่น ห้ามเขียนว่า "ถือวัตถุแวววาว" ถ้ามีคนเดียวที่พกดาบ) ให้ใช้เบาะแสที่ตีความได้หลายทาง (เช่น เสียงเดิน, เวลาที่หายไป, ความขัดแย้งของคำพูด) ซึ่งสามารถสงสัยได้ทั้งฆาตกรและผู้บริสุทธิ์อย่างน้อย 2-3 คน
@@ -171,9 +176,12 @@ ${playersJson}
 5. สำหรับฆาตกร (${murderer.name}) ให้สร้าง murderer_suggested_alibi เป็นแนวทางการโกหกหรือแถที่เนียนที่สุดตาม Timeline
 6. สร้าง global_clues จำนวน 3 ชิ้น สำหรับเปิดเผยช่วงท้ายเกม:
    - ชื่อหัวข้อ (title) ต้องสมเหตุสมผลและตรงกับเนื้อหาใน detail (ห้ามตั้งชื่อหลุดโลกที่ไม่เกี่ยวกับเนื้อหา)
-   - **ห้าม**ระบุชื่อ อาชีพ ลักษณะเฉพาะ หรือชื่อของติดตัวของฆาตกร (${murderer.item}) ตรงๆ เด็ดขาด ให้เป็นหลักฐานเชิงเวลาหรือสภาพแวดล้อมที่ต้องเอาไปเทียบกับ Timeline (เช่น เวลาที่ไฟดับ, รอยเท้าที่เดินสวนกัน, ข้อความที่คลาดเคลื่อน)
-   - แบ่งเป็นเบาะแสเชิงอ้อม 2 ชิ้น และ **เบาะแสปั่น/หลอก 1 ชิ้น** ที่โยงไปหาผู้บริสุทธิ์เพื่อให้วงเถียงกันและสับสนหนักขึ้น
-7. ใช้ภาษาที่เป็นธรรมชาติ อ่านสนุก เข้าใจง่าย กระชับเหมาะกับการอ่านบนจอมือถือ`;
+   - **กฎเหล็กห้ามเฉลย (สำคัญมาก)**:
+     - **ห้าม**ระบุชื่อ อาชีพ (${murderer.role}) ของติดตัว (${murderer.item}) หรือผลตรวจ DNA/ลายนิ้วมือ ที่ชี้ไปหา ${murderer.name} คนเดียวเด็ดขาด!
+     - ตัวอย่างที่ **ห้ามเขียนเด็ดขาด**: "ตรงกับ DNA ของคนที่มีอาชีพโจร", "พบบุคคลสวมแว่นตาเดินออกมา" (ถ้ามีคนเดียวที่พกแว่นตา), "ร่องรอยของมีดอีโต้"
+     - ตัวอย่างที่ **ควรเขียน**: "พบคราบน้ำที่เพิ่งถูกล้างในอ่างหลังบ้านตอน 19:45 น.", "ข้อความในมือถือผู้ตายพิมพ์ค้างไว้ว่า 'อย่าไว้ใจคนที่อยู่ชั้นสองตอนไฟดับ'", "นาฬิกาในห้องนิรภัยถูกหมุนถอยหลังไป 20 นาที"
+   - แบ่งเป็นเบาะแสเชิงเวลา/สถานที่ 2 ชิ้น (ที่ตัดช้อยส์ได้บางคนแต่ยังเหลือผู้ต้องสงสัย 2-3 คน) และ **เบาะแสปั่น/หลอก 1 ชิ้น** ที่โยงไปหาผู้บริสุทธิ์เพื่อให้วงเถียงกันหนักขึ้น
+7. ใช้ภาษาที่เป็นธรรมชาติ อ่านสนุก มีมิติเหมือนดูหนังสั้นสืบสวนหรือโคนัน ไม่ต้องย่อให้สั้นเกินไปจนขาดรายละเอียดสำคัญ`;
 }
 
 type LocationCategory = "nightlife" | "office" | "food" | "hospital" | "stay";
@@ -667,6 +675,7 @@ export async function generateCaseWithAI(
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         generationConfig: {
           temperature: 0.9,
+          maxOutputTokens: 8192,
           responseMimeType: "application/json",
           responseSchema: GEMINI_RESPONSE_SCHEMA,
         },
@@ -684,6 +693,78 @@ export async function generateCaseWithAI(
         throw new Error("Gemini API returned empty content");
       }
       const parsed = GeneratedCaseSchema.parse(JSON.parse(rawText));
+
+      // Pass 2: For medium/hard, polish global_clues if any clue leaks the murderer's role/item/DNA/name
+      if (difficulty !== "easy") {
+        const leakTerms = [murderer.name, murderer.role, murderer.item, "DNA", "ดีเอ็นเอ"]
+          .map((s) => s.trim().toLowerCase())
+          .filter((s) => s.length >= 2);
+
+        const hasLeak = parsed.global_clues.some((c) => {
+          const text = `${c.title} ${c.detail}`.toLowerCase();
+          return leakTerms.some((term) => text.includes(term));
+        });
+
+        if (hasLeak) {
+          const polishPrompt = `คุณคือบรรณาธิการเกมสืบสวน หน้าที่ของคุณคือ "แก้คำใบ้ที่ง่ายเกินไปให้ยากขึ้น"
+ฆาตกรตัวจริงคือ: ${murderer.name} (อาชีพ: ${murderer.role}, ของติดตัว: ${murderer.item})
+
+นี่คือ global_clues ที่เพิ่งสร้าง ซึ่งเผลอใบ้ตัวฆาตกรชัดเจนเกินไป:
+${JSON.stringify(parsed.global_clues, null, 2)}
+
+จงเขียน global_clues ทั้ง 3 ชิ้นใหม่ทั้งหมดเป็นภาษาเดียวกัน โดย:
+1. ห้ามมีชื่อ "${murderer.name}", อาชีพ "${murderer.role}", ของติดตัว "${murderer.item}", หรือคำว่า DNA/ดีเอ็นเอ อยู่ใน global_clues เด็ดขาด
+2. เปลี่ยนเป็นเบาะแสเชิงเวลา, ร่องรอยสภาพแวดล้อม, หรือความขัดแย้งที่สามารถสงสัยได้หลายคน (อย่างน้อย 2-3 คน)
+3. คงรูปแบบ JSON Array ของ { title, detail } จำนวน 3 ชิ้นเหมือนเดิม`;
+
+          try {
+            const polishRes = await fetch(endpoint, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-goog-api-key": apiKey,
+              },
+              body: JSON.stringify({
+                contents: [{ role: "user", parts: [{ text: polishPrompt }] }],
+                generationConfig: {
+                  temperature: 0.8,
+                  responseMimeType: "application/json",
+                  responseSchema: {
+                    type: "ARRAY",
+                    items: {
+                      type: "OBJECT",
+                      properties: {
+                        title: { type: "STRING" },
+                        detail: { type: "STRING" },
+                      },
+                      required: ["title", "detail"],
+                    },
+                  },
+                },
+              }),
+            });
+
+            if (polishRes.ok) {
+              const polishPayload = (await polishRes.json()) as {
+                candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+              };
+              const polishText = polishPayload.candidates?.[0]?.content?.parts?.[0]?.text;
+              if (polishText) {
+                const polishedGlobals = JSON.parse(polishText) as Array<{
+                  title: string;
+                  detail: string;
+                }>;
+                if (Array.isArray(polishedGlobals) && polishedGlobals.length >= 2) {
+                  parsed.global_clues = polishedGlobals.slice(0, 3);
+                }
+              }
+            }
+          } catch {
+            // Keep original if polish fails
+          }
+        }
+      }
+
       return { generated: parsed, source: "gemini" };
     }
 
