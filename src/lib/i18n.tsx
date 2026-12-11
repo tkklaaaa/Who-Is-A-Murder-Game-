@@ -144,6 +144,12 @@ const TRANSLATIONS = {
     saveCharBtn: "บันทึกการแก้ไข",
     cancelBtn: "ยกเลิก",
     resetScoresBtn: "รีเซ็ตคะแนน",
+    myCharacterTitle: "ตัวละครของคุณ",
+    allSuspectsTitle: "รายชื่อผู้ต้องสงสัยทั้งหมด",
+    secretRoleTitle: "บทบาทลับของคุณ",
+    tapRoleBox: "แตะเพื่อเปิดดูบทบาท (ฆาตกร / ผู้บริสุทธิ์)",
+    tapClueBox: "แตะเพื่อเปิดดูคำใบ้ส่วนตัวของคุณ",
+    youBadge: "คุณ",
   },
   en: {
     home: "Home",
@@ -283,6 +289,12 @@ const TRANSLATIONS = {
     saveCharBtn: "Save Changes",
     cancelBtn: "Cancel",
     resetScoresBtn: "Reset Scores",
+    myCharacterTitle: "Your Character",
+    allSuspectsTitle: "All Suspects & Items",
+    secretRoleTitle: "Your Secret Role",
+    tapRoleBox: "Tap to reveal your role (Murderer / Innocent)",
+    tapClueBox: "Tap to reveal your private clue",
+    youBadge: "You",
   },
   zh: {
     home: "首页",
@@ -421,6 +433,12 @@ const TRANSLATIONS = {
     saveCharBtn: "保存修改",
     cancelBtn: "取消",
     resetScoresBtn: "重置积分",
+    myCharacterTitle: "你的角色",
+    allSuspectsTitle: "全员身份与物品",
+    secretRoleTitle: "你的秘密身份",
+    tapRoleBox: "点击查看身份（凶手 / 平民）",
+    tapClueBox: "点击查看你的个人线索",
+    youBadge: "你",
   },
 } as const;
 

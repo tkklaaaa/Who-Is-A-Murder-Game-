@@ -1,6 +1,7 @@
 "use client";
 
-import { BookOpen, Eye, EyeOff, FileText, KeyRound, ShieldAlert, Skull } from "lucide-react";
+import { useState } from "react";
+import { BookOpen, Eye, EyeOff, FileText, KeyRound, ShieldAlert, Skull, Users } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import type { PlayerPrivateView, PublicRoomView } from "@/lib/types";
 
@@ -9,8 +10,6 @@ interface GameTabsViewProps {
   me: PlayerPrivateView | null;
   activeTab: "secret" | "timeline" | "notes";
   setActiveTab: (tab: "secret" | "timeline" | "notes") => void;
-  revealSecretCard: boolean;
-  setRevealSecretCard: (fn: (v: boolean) => boolean) => void;
   notesDraft: string;
   setNotesDraft: (v: string) => void;
   notesSaved: boolean;
@@ -22,14 +21,14 @@ export function GameTabsView({
   me,
   activeTab,
   setActiveTab,
-  revealSecretCard,
-  setRevealSecretCard,
   notesDraft,
   setNotesDraft,
   notesSaved,
   onSaveNotes,
 }: GameTabsViewProps) {
   const { t } = useLanguage();
+  const [revealRole, setRevealRole] = useState(false);
+  const [revealClue, setRevealClue] = useState(false);
 
   return (
     <div className="space-y-6">
@@ -72,36 +71,54 @@ export function GameTabsView({
       )}
 
       {me && activeTab === "secret" && (
-        <section className="rounded-3xl border border-white/10 bg-zinc-900/60 p-6 backdrop-blur-xl">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-lg font-bold text-white">
-              {t.secretFolder} ({me.name})
-            </h2>
-            <button
-              onClick={() => setRevealSecretCard((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10"
-            >
-              {revealSecretCard ? (
-                <>
-                  <EyeOff className="h-3.5 w-3.5" /> {t.hideScreen}
-                </>
-              ) : (
-                <>
-                  <Eye className="h-3.5 w-3.5" /> {t.tapToReveal}
-                </>
-              )}
-            </button>
-          </div>
-
-          {!revealSecretCard ? (
-            <div
-              onClick={() => setRevealSecretCard(() => true)}
-              className="cursor-pointer rounded-2xl border border-dashed border-white/15 bg-black/40 p-12 text-center text-sm text-zinc-400 transition hover:border-rose-500/40"
-            >
-              {t.tapSecretBox}
+        <div className="space-y-4">
+          {/* 1. My Character Info (Always Visible) */}
+          <section className="rounded-3xl border border-white/10 bg-zinc-900/60 p-5 backdrop-blur-xl">
+            <div className="text-xs font-semibold tracking-wider text-zinc-400 uppercase">
+              {t.myCharacterTitle}
             </div>
-          ) : (
-            <div className="space-y-4">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="text-lg font-bold text-white">{me.name}</span>
+                <span className="ml-2 text-sm text-zinc-300">({me.role})</span>
+              </div>
+              <span className="rounded-xl border border-amber-400/25 bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-200">
+                {t.itemLabel} {me.item}
+              </span>
+            </div>
+          </section>
+
+          {/* 2. Secret Role (Independent Toggle) */}
+          <section className="rounded-3xl border border-white/10 bg-zinc-900/60 p-5 backdrop-blur-xl">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-sm font-bold text-white uppercase tracking-wide">
+                {t.secretRoleTitle}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setRevealRole((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10"
+              >
+                {revealRole ? (
+                  <>
+                    <EyeOff className="h-3.5 w-3.5" /> {t.hideScreen}
+                  </>
+                ) : (
+                  <>
+                    <Eye className="h-3.5 w-3.5" /> {t.tapToReveal}
+                  </>
+                )}
+              </button>
+            </div>
+
+            {!revealRole ? (
+              <div
+                onClick={() => setRevealRole(true)}
+                className="cursor-pointer rounded-2xl border border-dashed border-white/15 bg-black/40 p-7 text-center text-sm text-zinc-400 transition hover:border-rose-500/40"
+              >
+                {t.tapRoleBox}
+              </div>
+            ) : (
               <div
                 className={`rounded-2xl border p-5 ${
                   me.is_murderer
@@ -129,20 +146,88 @@ export function GameTabsView({
                   </div>
                 )}
               </div>
+            )}
+          </section>
 
-              <div className="rounded-2xl border border-indigo-400/25 bg-indigo-950/20 p-5">
-                <div className="mb-1.5 text-xs font-semibold tracking-wider text-indigo-300 uppercase">
-                  {t.yourPrivateClue}
-                </div>
+          {/* 3. Private Clue (Independent Toggle) */}
+          <section className="rounded-3xl border border-indigo-400/20 bg-zinc-900/60 p-5 backdrop-blur-xl">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-sm font-bold text-indigo-300 uppercase tracking-wide">
+                {t.yourPrivateClue}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setRevealClue((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10"
+              >
+                {revealClue ? (
+                  <>
+                    <EyeOff className="h-3.5 w-3.5" /> {t.hideScreen}
+                  </>
+                ) : (
+                  <>
+                    <Eye className="h-3.5 w-3.5" /> {t.tapToReveal}
+                  </>
+                )}
+              </button>
+            </div>
+
+            {!revealClue ? (
+              <div
+                onClick={() => setRevealClue(true)}
+                className="cursor-pointer rounded-2xl border border-dashed border-indigo-400/25 bg-black/40 p-7 text-center text-sm text-zinc-400 transition hover:border-indigo-400/50"
+              >
+                {t.tapClueBox}
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-indigo-400/25 bg-indigo-950/20 p-4">
                 {me.private_clue ? (
                   <p className="text-sm leading-relaxed text-zinc-100">{me.private_clue}</p>
                 ) : (
                   <p className="text-sm text-zinc-400">{t.noPrivateClueYet}</p>
                 )}
               </div>
+            )}
+          </section>
+
+          {/* 4. All Suspects Roster */}
+          <section className="rounded-3xl border border-white/10 bg-zinc-900/60 p-5 backdrop-blur-xl">
+            <div className="mb-3 flex items-center gap-2 text-sm font-bold text-white">
+              <Users className="h-4 w-4 text-zinc-400" />
+              <span>
+                {t.allSuspectsTitle} ({room.players.length})
+              </span>
             </div>
-          )}
-        </section>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {room.players.map((p) => {
+                const isMe = p.id === me.id;
+                return (
+                  <div
+                    key={p.id}
+                    className={`flex items-center justify-between rounded-2xl border px-3.5 py-2.5 text-xs ${
+                      isMe
+                        ? "border-emerald-500/40 bg-emerald-950/20"
+                        : "border-white/5 bg-black/30"
+                    }`}
+                  >
+                    <div>
+                      <span className="font-bold text-white">{p.name}</span>
+                      {isMe && (
+                        <span className="ml-1.5 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-300">
+                          {t.youBadge}
+                        </span>
+                      )}
+                      <div className="mt-0.5 text-[11px] text-zinc-400">{p.role}</div>
+                    </div>
+                    <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-amber-200">
+                      {p.item}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        </div>
       )}
 
       {me && activeTab === "notes" && (

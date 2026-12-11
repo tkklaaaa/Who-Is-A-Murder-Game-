@@ -32,7 +32,6 @@ export default function RoomPage() {
 
   const [joining, setJoining] = useState(false);
   const [activeTab, setActiveTab] = useState<"secret" | "timeline" | "notes">("timeline");
-  const [revealSecretCard, setRevealSecretCard] = useState(false);
   const [notesDraft, setNotesDraft] = useState("");
   const [notesSaved, setNotesSaved] = useState(false);
   const [busyAction, setBusyAction] = useState(false);
@@ -151,7 +150,6 @@ export default function RoomPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to update phase");
       if (status === "LOBBY") {
-        setRevealSecretCard(false);
         setNotesDraft("");
       }
       await fetchState();
@@ -374,8 +372,6 @@ export default function RoomPage() {
               me={me}
               activeTab={activeTab}
               setActiveTab={setActiveTab}
-              revealSecretCard={revealSecretCard}
-              setRevealSecretCard={setRevealSecretCard}
               notesDraft={notesDraft}
               setNotesDraft={setNotesDraft}
               notesSaved={notesSaved}
