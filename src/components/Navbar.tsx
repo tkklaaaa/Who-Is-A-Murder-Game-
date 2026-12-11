@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Globe, Home, Moon, Skull, Sun } from "lucide-react";
+import { AlertTriangle, Globe, HelpCircle, Home, Moon, Skull, Sun } from "lucide-react";
+import { HowToPlayModal } from "@/components/HowToPlayModal";
 import { Language, useLanguage } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme";
 
@@ -24,6 +25,9 @@ export function Navbar({
   const { lang, setLang, t } = useLanguage();
   const { theme, toggleTheme } = useTheme();
   const [showLeaveModal, setShowLeaveModal] = useState(false);
+  const [showHowToPlay, setShowHowToPlay] = useState(false);
+
+  const howToLabel = lang === "en" ? "How to Play" : lang === "zh" ? "玩法" : "วิธีเล่น";
 
   function handleHomeClick(e: React.MouseEvent<HTMLAnchorElement>) {
     if (!confirmLeave) return;
@@ -54,6 +58,17 @@ export function Navbar({
           </Link>
 
           <div className="flex items-center gap-2">
+            {/* How to Play Button */}
+            <button
+              type="button"
+              onClick={() => setShowHowToPlay(true)}
+              aria-label={howToLabel}
+              className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2.5 text-xs font-medium text-zinc-200 transition hover:border-white/20 hover:bg-white/10"
+            >
+              <HelpCircle className="h-3.5 w-3.5 text-emerald-400" />
+              <span className="hidden sm:inline">{howToLabel}</span>
+            </button>
+
             {/* Theme Switcher */}
             <button
               type="button"
@@ -100,6 +115,8 @@ export function Navbar({
           </div>
         </div>
       </nav>
+
+      <HowToPlayModal open={showHowToPlay} onClose={() => setShowHowToPlay(false)} />
 
       {showLeaveModal && (
         <div
