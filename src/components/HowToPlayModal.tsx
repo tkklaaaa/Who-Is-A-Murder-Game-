@@ -1,6 +1,14 @@
 "use client";
 
-import { BookOpenCheck, Lightbulb, MessageCircle, ShieldAlert, Trophy, X } from "lucide-react";
+import {
+  BookOpenCheck,
+  FileSearch,
+  Lightbulb,
+  MessageCircle,
+  ShieldAlert,
+  Trophy,
+  X,
+} from "lucide-react";
 import { useLanguage, type Language } from "@/lib/i18n";
 
 const GUIDE_CONTENT: Record<
@@ -13,6 +21,8 @@ const GUIDE_CONTENT: Record<
     murdererGoal: string;
     stepsTitle: string;
     steps: Array<{ num: string; title: string; desc: string }>;
+    testimonyTitle: string;
+    testimonyCards: Array<{ label: string; when: string; desc: string; color: string }>;
     scoreTitle: string;
     scoreInnocent: string;
     scoreMurderer: string;
@@ -51,6 +61,33 @@ const GUIDE_CONTENT: Record<
       },
     ],
     scoreTitle: "การนับคะแนนสะสม",
+    testimonyTitle: "วิธีใช้การ์ดคำให้การทั้ง 4 ใบ (ควรพูดตอนไหน?)",
+    testimonyCards: [
+      {
+        label: "1. บุคลิกลับ & แรงจูงใจ",
+        when: "ดูคนเดียว / ไม่ต้องพูด",
+        desc: "เป็นด้านมืดและเหตุผลที่ตัวละครคุณเกลียดผู้ตาย (ทุกคนมีหมด!) ไม่ต้องรีบสารภาพ ให้เก็บไว้ใช้สวมบทบาทหรือเตรียมคำอธิบายเผื่อโดนเพื่อนซัก",
+        color: "border-rose-400/25 bg-rose-950/20 text-rose-300",
+      },
+      {
+        label: "2. คำให้การช่วงต้นเกม",
+        when: "เล่าช่วงเปิดวง (รอบแรก)",
+        desc: "เอาไว้เล่าให้ทุกคนฟังว่าก่อน-หลังเกิดเหตุคุณอยู่โซนไหน ทำอะไร เห็นใครบ้าง — ผู้บริสุทธิ์ควรเล่าตรงๆ เพื่อยืนยันเวลา ส่วนฆาตกรให้ใช้เป็นฐานแล้วโกหก/แถให้เนียน",
+        color: "border-white/15 bg-black/40 text-zinc-200",
+      },
+      {
+        label: "3. คำให้การภายหลัง (กลางเกม)",
+        when: "พูดหลัง Host กดแจกคำใบ้กลางเกม",
+        desc: "เป็นข้อมูลสำคัญที่เพิ่งนึกออก (เช่น เห็นใครเดินออกจากห้อง, ใครมายืมของ) ให้เอาไปเทียบชนกับคำพูดรอบแรกของเพื่อนเพื่อจับผิดคนโกหก!",
+        color: "border-indigo-400/25 bg-indigo-950/25 text-indigo-300",
+      },
+      {
+        label: "4. ความลับที่เลือกบอกหรือไม่บอกก็ได้",
+        when: "เลือกจังหวะเอง (บอก หรือ เก็บเงียบ)",
+        desc: "ข้อมูลดาบสองคม — จะเก็บเงียบไว้ หรือแฉกลางวง/กระซิบส่วนตัว 🔒 เพื่อตัดผู้บริสุทธิ์และต้อนคนร้ายก็ได้ แต่ระวังพูดแล้วตัวเองอาจโดนสงสัยแทน!",
+        color: "border-amber-400/25 bg-amber-950/20 text-amber-300",
+      },
+    ],
     scoreInnocent: "จับฆาตกรได้ (ฆาตกรโดนโหวตสูงสุด): ผู้บริสุทธิ์ที่โหวตถูกได้ +1 แต้ม",
     scoreMurderer: "ฆาตกรรอด (ไม่โดนโหวตสูงสุด): ฆาตกรได้ +2 แต้ม",
     tipsTitle: "ทริคเล่นให้สนุกและจับคนร้ายได้",
@@ -91,6 +128,33 @@ const GUIDE_CONTENT: Record<
       },
     ],
     scoreTitle: "Scoring",
+    testimonyTitle: "How to Use Your 4 Dossier Cards (When to Speak)",
+    testimonyCards: [
+      {
+        label: "1. Secret Personality & Motive",
+        when: "Eyes Only / Keep Hidden",
+        desc: "Your character's dark side (everyone has one!). Don't confess immediately—use it for roleplay and prepare an excuse if someone digs into it.",
+        color: "border-rose-400/25 bg-rose-950/20 text-rose-300",
+      },
+      {
+        label: "2. Initial Testimony",
+        when: "Share in Round 1 Opening",
+        desc: "Tell the table where you were and who you saw. Innocents should share honestly to build alibis; Murderers should bend or bluff it smoothly.",
+        color: "border-white/15 bg-black/40 text-zinc-200",
+      },
+      {
+        label: "3. Late Testimony (Mid-Game)",
+        when: "Share After Host Releases Mid-Game Clues",
+        desc: "A crucial detail you just remembered (e.g. who borrowed an item or left a room). Cross-check it against Round 1 claims to expose contradictions!",
+        color: "border-indigo-400/25 bg-indigo-950/25 text-indigo-300",
+      },
+      {
+        label: "4. Optional Secret",
+        when: "Your Choice (Reveal or Hide)",
+        desc: "A double-edged sword—stay silent, announce it, or 🔒 whisper it to an ally to clear innocents or trap the killer, knowing it might put heat on you too.",
+        color: "border-amber-400/25 bg-amber-950/20 text-amber-300",
+      },
+    ],
     scoreInnocent: "Killer caught (most votes): Innocents who voted right earn +1 pt",
     scoreMurderer: "Killer escapes: Murderer(s) earn +2 pts",
     tipsTitle: "Pro Tips",
@@ -131,6 +195,33 @@ const GUIDE_CONTENT: Record<
       },
     ],
     scoreTitle: "积分规则",
+    testimonyTitle: "4 张档案卡用法（什么时候该说什么？）",
+    testimonyCards: [
+      {
+        label: "1. 隐藏性格与动机",
+        when: "仅自己可见 / 不要自曝",
+        desc: "角色的阴暗面（全员都有！），不必主动坦白，用来入戏并在被盘问时想好解释。",
+        color: "border-rose-400/25 bg-rose-950/20 text-rose-300",
+      },
+      {
+        label: "2. 开局证词",
+        when: "第一轮开场发言时讲",
+        desc: "交代案发前后你在哪个区域、见过谁。平民如实分享以建立不在场证明；凶手需顺着它巧妙编造谎言。",
+        color: "border-white/15 bg-black/40 text-zinc-200",
+      },
+      {
+        label: "3. 中期补充证词",
+        when: "房主发放中期线索后讲",
+        desc: "你刚想起的关键细节（如谁借过物品、谁离开过房间），拿去和大家第一轮的发言对质抓矛盾！",
+        color: "border-indigo-400/25 bg-indigo-950/25 text-indigo-300",
+      },
+      {
+        label: "4. 可选秘密",
+        when: "自行把握时机（公开或隐瞒）",
+        desc: "双刃剑信息：可选择保密、公开发言或 🔒 私聊盟友，用来帮好人洗白或戳穿凶手，但也要小心引火烧身。",
+        color: "border-amber-400/25 bg-amber-950/20 text-amber-300",
+      },
+    ],
     scoreInnocent: "成功抓到凶手（凶手得票最高）：投中凶手的平民各 +1 分",
     scoreMurderer: "凶手成功逃脱：凶手 +2 分",
     tipsTitle: "高阶技巧",
@@ -218,6 +309,27 @@ export function HowToPlayModal({
                     <span className="font-bold text-white">{s.title}</span>
                   </div>
                   <p className="mt-1.5 text-zinc-300">{s.desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* How to Use Testimony Cards */}
+          <div>
+            <div className="mb-2.5 flex items-center gap-2 text-sm font-bold text-white">
+              <FileSearch className="h-4 w-4 text-amber-300" />
+              <span>{content.testimonyTitle}</span>
+            </div>
+            <div className="space-y-2">
+              {content.testimonyCards.map((card) => (
+                <div key={card.label} className={`rounded-2xl border p-3.5 ${card.color}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold">{card.label}</span>
+                    <span className="rounded-lg bg-black/35 px-2 py-0.5 text-[10px] font-semibold text-white">
+                      {card.when}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-zinc-200">{card.desc}</p>
                 </div>
               ))}
             </div>
