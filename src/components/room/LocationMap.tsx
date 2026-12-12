@@ -661,6 +661,58 @@ function ThemeBackdrop({
   );
 }
 
+function parsePolygonPoints(pointsStr: string): Array<{ x: number; y: number }> {
+  return pointsStr
+    .trim()
+    .split(/\s+/)
+    .map((pair) => {
+      const [x, y] = pair.split(",").map(Number);
+      return { x, y };
+    })
+    .filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
+}
+
+// Find exact point where ray from room center (cx, cy) toward (tx, ty) hits the polygon wall
+function findWallDoorPoint(
+  pointsStr: string,
+  cx: number,
+  cy: number,
+  tx: number,
+  ty: number
+): { x: number; y: number; angleDeg: number } | null {
+  const pts = parsePolygonPoints(pointsStr);
+  if (pts.length < 3) return null;
+
+  const dx = tx - cx;
+  const dy = ty - cy;
+  let bestT = Infinity;
+  let hitX = cx;
+  let hitY = cy;
+  let edgeAngle = 0;
+
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % pts.length];
+    const ex = b.x - a.x;
+    const ey = b.y - a.y;
+    const denom = dx * ey - dy * ex;
+    if (Math.abs(denom) < 1e-6) continue;
+
+    const t = ((a.x - cx) * ey - (a.y - cy) * ex) / denom;
+    const u = ((a.x - cx) * dy - (a.y - cy) * dx) / denom;
+
+    if (t > 0.01 && u >= 0 && u <= 1 && t < bestT) {
+      bestT = t;
+      hitX = cx + t * dx;
+      hitY = cy + t * dy;
+      edgeAngle = (Math.atan2(ey, ex) * 180) / Math.PI;
+    }
+  }
+
+  if (!Number.isFinite(bestT)) return null;
+  return { x: hitX, y: hitY, angleDeg: edgeAngle };
+}
+
 export function LocationMap({ map, players, location }: LocationMapProps) {
   const { t, lang } = useLanguage();
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
@@ -720,6 +772,63 @@ export function LocationMap({ map, players, location }: LocationMapProps) {
   const hasPins = Object.keys(pins).length > 0;
   const focusedRoom = focusedRoomId ? roomById[focusedRoomId] : null;
   const hallwayLabel = lang === "en" ? "HALLWAY" : lang === "zh" ? "走廊" : "โถงทางเดิน";
+  const doorsLabel = lang === "en" ? "Doors:" : lang === "zh" ? "连通出口：" : "ประตู/ทางเชื่อม:";
+
+  const validConnections = useMemo(() => {
+    const seen = new Set<string>();
+    return map.connections
+      .filter((c) => {
+        if (!roomById[c.from] || !roomById[c.to] || c.from === c.to) return false;
+        const key = [c.from, c.to].sort().join("--");
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .map((c) => {
+        const a = roomById[c.from];
+        const b = roomById[c.to];
+        const doorA = findWallDoorPoint(a.points, a.cx, a.cy, b.cx, b.cy);
+        const doorB = findWallDoorPoint(b.points, b.cx, b.cy, a.cx, a.cy);
+        const isLocked = /ล็อก|โซ่|ปิด|lock|closed|锁/i.test(c.label || "");
+        const isSecret = /ลับ|หลัง|หนีไฟ|secret|back|hidden|密/i.test(c.label || "");
+        return { ...c, a, b, doorA, doorB, isLocked, isSecret };
+      });
+  }, [map.connections, roomById]);
+
+  // Extra exterior/back doors mentioned in a room's note (e.g. "ประตูหลังเชื่อมออกดาดฟ้า")
+  const extraNoteDoors = useMemo(() => {
+    const out: Array<{ roomId: string; x: number; y: number; angleDeg: number; isLocked: boolean }> = [];
+    for (const slot of roomSlots) {
+      const note = slot.note || "";
+      if (!/ประตูหลัง|ทางออก|หน้าต่าง|ระเบียง|ดาดฟ้า|back door|exit|balcony|后门/i.test(note)) {
+        continue;
+      }
+      // Aim outward from map center (480, 280) to place back/exterior door on outer wall
+      const outX = slot.cx + (slot.cx - 480 || 1) * 3;
+      const outY = slot.cy + (slot.cy - 280 || -1) * 3;
+      const hit = findWallDoorPoint(slot.points, slot.cx, slot.cy, outX, outY);
+      if (hit) {
+        out.push({
+          roomId: slot.id,
+          ...hit,
+          isLocked: /ล็อก|โซ่|lock|锁/i.test(note),
+        });
+      }
+    }
+    return out;
+  }, [roomSlots]);
+
+  const focusedConnections = useMemo(() => {
+    if (!focusedRoomId) return [];
+    return validConnections
+      .filter((c) => c.from === focusedRoomId || c.to === focusedRoomId)
+      .map((c) => ({
+        otherRoom: c.from === focusedRoomId ? c.b : c.a,
+        label: c.label,
+        isLocked: c.isLocked,
+        isSecret: c.isSecret,
+      }));
+  }, [focusedRoomId, validConnections]);
 
   if (roomSlots.length === 0) return null;
 
@@ -866,6 +975,63 @@ export function LocationMap({ map, players, location }: LocationMapProps) {
                 </g>
               );
             })}
+
+            {/* Highlighted Connection Paths when a room is focused */}
+            {focusedRoomId &&
+              validConnections
+                .filter((c) => c.from === focusedRoomId || c.to === focusedRoomId)
+                .map((c, idx) => (
+                  <line
+                    key={`focus-line-${idx}`}
+                    x1={c.doorA?.x ?? c.a.cx}
+                    y1={c.doorA?.y ?? c.a.cy}
+                    x2={c.doorB?.x ?? c.b.cx}
+                    y2={c.doorB?.y ?? c.b.cy}
+                    stroke={c.isLocked ? "#fb7185" : "#fde047"}
+                    strokeWidth={3.5}
+                    strokeDasharray="8 6"
+                    className="pointer-events-none"
+                  />
+                ))}
+
+            {/* Dynamic Doorways on ALL Connected Room Walls */}
+            {validConnections.map((c, idx) => {
+              const doorFill = c.isLocked ? "#f43f5e" : c.isSecret ? "#f59e0b" : "#f5e9dc";
+              return (
+                <g key={`doors-${idx}`} className="pointer-events-none">
+                  {c.doorA && (
+                    <g transform={`translate(${c.doorA.x}, ${c.doorA.y}) rotate(${c.doorA.angleDeg})`}>
+                      <rect x={-16} y={-5} width={32} height={10} rx={2} fill={doorFill} stroke="#181512" strokeWidth={2} />
+                    </g>
+                  )}
+                  {c.doorB && (
+                    <g transform={`translate(${c.doorB.x}, ${c.doorB.y}) rotate(${c.doorB.angleDeg})`}>
+                      <rect x={-16} y={-5} width={32} height={10} rx={2} fill={doorFill} stroke="#181512" strokeWidth={2} />
+                    </g>
+                  )}
+                </g>
+              );
+            })}
+
+            {/* Exterior / Back Doors mentioned in Room Notes */}
+            {extraNoteDoors.map((d, idx) => (
+              <g
+                key={`ext-door-${idx}`}
+                transform={`translate(${d.x}, ${d.y}) rotate(${d.angleDeg})`}
+                className="pointer-events-none"
+              >
+                <rect
+                  x={-16}
+                  y={-5}
+                  width={32}
+                  height={10}
+                  rx={2}
+                  fill={d.isLocked ? "#f43f5e" : "#facc15"}
+                  stroke="#181512"
+                  strokeWidth={2}
+                />
+              </g>
+            ))}
           </svg>
 
           {/* HTML Overlay for Crime Scene Badge & Interactive Suspect Pins */}
@@ -917,20 +1083,44 @@ export function LocationMap({ map, players, location }: LocationMapProps) {
         </div>
       </div>
 
-      {/* Focused Room Full Note Banner */}
+      {/* Focused Room Full Note & Connected Doors Banner */}
       {focusedRoom && (
-        <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-amber-400/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-100">
-          <div>
-            <span className="font-bold text-amber-300">{focusedRoom.name}: </span>
-            <span>{focusedRoom.note || "-"}</span>
+        <div className="mt-3 rounded-2xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-100">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <span className="font-bold text-amber-300">{focusedRoom.name}: </span>
+              <span>{focusedRoom.note || "-"}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setFocusedRoomId(null)}
+              className="text-sm text-zinc-400 hover:text-white"
+            >
+              ×
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setFocusedRoomId(null)}
-            className="text-[11px] text-zinc-400 hover:text-white"
-          >
-            ×
-          </button>
+          {focusedConnections.length > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-amber-400/20 pt-2">
+              <span className="text-[11px] font-semibold text-amber-300">{doorsLabel}</span>
+              {focusedConnections.map((fc, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => setFocusedRoomId(fc.otherRoom.id)}
+                  className={`rounded-lg border px-2 py-0.5 text-[11px] font-medium transition hover:brightness-110 ${
+                    fc.isLocked
+                      ? "border-rose-400/50 bg-rose-500/20 text-rose-200"
+                      : fc.isSecret
+                      ? "border-amber-400/50 bg-amber-500/20 text-amber-200"
+                      : "border-white/15 bg-black/30 text-zinc-200"
+                  }`}
+                >
+                  → {fc.otherRoom.name}
+                  {fc.label ? ` (${fc.label})` : ""}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </section>
