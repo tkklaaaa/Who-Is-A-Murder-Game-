@@ -42,6 +42,8 @@ export const LocationMapRoomSchema = z.object({
   name: z.string(),
   is_crime_scene: z.boolean(),
   note: z.string().optional().default(""),
+  floor: z.number().int().min(1).max(5).optional(),
+  floor_label: z.string().optional(),
 });
 
 export const LocationMapConnectionSchema = z.object({

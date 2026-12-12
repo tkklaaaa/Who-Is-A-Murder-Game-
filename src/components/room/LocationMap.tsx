@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Map, MapPin, RotateCcw, Skull } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowUpDown, Layers, Map, MapPin, RotateCcw, Skull } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import type { LocationMap as LocationMapData, PublicPlayerView } from "@/lib/types";
 
@@ -18,6 +18,8 @@ interface PolyRoomSlot {
   name: string;
   is_crime_scene: boolean;
   note?: string;
+  floor: number;
+  floor_label?: string;
   points: string; // SVG polygon points
   cx: number; // label center X
   cy: number; // label center Y
@@ -721,13 +723,68 @@ export function LocationMap({ map, players, location }: LocationMapProps) {
 
   const theme = useMemo(() => detectMapTheme(location), [location]);
 
+  // Discover all floors present in map.rooms (sorted ascending)
+  const floors = useMemo(() => {
+    const floorMap = new Map<
+      number,
+      { floor: number; label: string; hasCrimeScene: boolean; rooms: LocationMapData["rooms"] }
+    >();
+    for (const r of map.rooms) {
+      const f = r.floor ?? 1;
+      const existing = floorMap.get(f);
+      const defaultLabel =
+        lang === "en" ? `Floor ${f}` : lang === "zh" ? `${f} 层` : `ชั้น ${f}`;
+      if (!existing) {
+        floorMap.set(f, {
+          floor: f,
+          label: r.floor_label?.trim() || defaultLabel,
+          hasCrimeScene: r.is_crime_scene,
+          rooms: [r],
+        });
+      } else {
+        existing.rooms.push(r);
+        if (r.is_crime_scene) existing.hasCrimeScene = true;
+        if (!existing.label && r.floor_label?.trim()) existing.label = r.floor_label.trim();
+      }
+    }
+    return Array.from(floorMap.values()).sort((a, b) => a.floor - b.floor);
+  }, [map.rooms, lang]);
+
+  const initialFloor = useMemo(() => {
+    const crimeFloor = floors.find((f) => f.hasCrimeScene);
+    return crimeFloor ? crimeFloor.floor : floors[0]?.floor ?? 1;
+  }, [floors]);
+
+  const [activeFloor, setActiveFloor] = useState<number>(initialFloor);
+
+  useEffect(() => {
+    if (!floors.some((f) => f.floor === activeFloor) && floors.length > 0) {
+      setActiveFloor(initialFloor);
+    }
+  }, [floors, activeFloor, initialFloor]);
+
+  const allRoomsById = useMemo(() => {
+    const m: Record<string, LocationMapData["rooms"][number] & { floor: number; floorLabel: string }> = {};
+    for (const fl of floors) {
+      for (const r of fl.rooms) {
+        m[r.id] = { ...r, floor: fl.floor, floorLabel: fl.label };
+      }
+    }
+    return m;
+  }, [floors]);
+
+  const activeFloorRooms = useMemo(() => {
+    return floors.find((f) => f.floor === activeFloor)?.rooms ?? map.rooms;
+  }, [floors, activeFloor, map.rooms]);
+
   const roomSlots = useMemo<PolyRoomSlot[]>(() => {
     const template = THEME_SLOTS[theme];
-    return map.rooms.slice(0, 6).map((r, idx) => ({
+    return activeFloorRooms.slice(0, 6).map((r, idx) => ({
       ...r,
+      floor: r.floor ?? 1,
       ...template[idx],
     }));
-  }, [map.rooms, theme]);
+  }, [activeFloorRooms, theme]);
 
   const roomById = useMemo(() => {
     const m: Record<string, PolyRoomSlot> = {};
@@ -770,10 +827,11 @@ export function LocationMap({ map, players, location }: LocationMapProps) {
   }
 
   const hasPins = Object.keys(pins).length > 0;
-  const focusedRoom = focusedRoomId ? roomById[focusedRoomId] : null;
+  const focusedRoom = focusedRoomId ? allRoomsById[focusedRoomId] : null;
   const hallwayLabel = lang === "en" ? "HALLWAY" : lang === "zh" ? "走廊" : "โถงทางเดิน";
   const doorsLabel = lang === "en" ? "Doors:" : lang === "zh" ? "连通出口：" : "ประตู/ทางเชื่อม:";
 
+  // Same-floor connections (drawn as wall doorways on current floor)
   const validConnections = useMemo(() => {
     const seen = new Set<string>();
     return map.connections
@@ -795,7 +853,41 @@ export function LocationMap({ map, players, location }: LocationMapProps) {
       });
   }, [map.connections, roomById]);
 
-  // Extra exterior/back doors mentioned in a room's note (e.g. "ประตูหลังเชื่อมออกดาดฟ้า")
+  // Cross-floor stair/elevator connections from rooms on the active floor
+  const crossFloorLinksByRoom = useMemo(() => {
+    const mapByRoom: Record<
+      string,
+      Array<{ targetRoomId: string; targetRoomName: string; targetFloor: number; targetFloorLabel: string; label: string }>
+    > = {};
+    for (const c of map.connections) {
+      const a = allRoomsById[c.from];
+      const b = allRoomsById[c.to];
+      if (!a || !b || a.floor === b.floor) continue;
+      if (a.floor === activeFloor) {
+        mapByRoom[a.id] = mapByRoom[a.id] ?? [];
+        mapByRoom[a.id].push({
+          targetRoomId: b.id,
+          targetRoomName: b.name,
+          targetFloor: b.floor,
+          targetFloorLabel: b.floorLabel,
+          label: c.label,
+        });
+      }
+      if (b.floor === activeFloor) {
+        mapByRoom[b.id] = mapByRoom[b.id] ?? [];
+        mapByRoom[b.id].push({
+          targetRoomId: a.id,
+          targetRoomName: a.name,
+          targetFloor: a.floor,
+          targetFloorLabel: a.floorLabel,
+          label: c.label,
+        });
+      }
+    }
+    return mapByRoom;
+  }, [map.connections, allRoomsById, activeFloor]);
+
+  // Extra exterior/back doors mentioned in a room's note
   const extraNoteDoors = useMemo(() => {
     const out: Array<{ roomId: string; x: number; y: number; angleDeg: number; isLocked: boolean }> = [];
     for (const slot of roomSlots) {
@@ -803,7 +895,6 @@ export function LocationMap({ map, players, location }: LocationMapProps) {
       if (!/ประตูหลัง|ทางออก|หน้าต่าง|ระเบียง|ดาดฟ้า|back door|exit|balcony|后门/i.test(note)) {
         continue;
       }
-      // Aim outward from map center (480, 280) to place back/exterior door on outer wall
       const outX = slot.cx + (slot.cx - 480 || 1) * 3;
       const outY = slot.cy + (slot.cy - 280 || -1) * 3;
       const hit = findWallDoorPoint(slot.points, slot.cx, slot.cy, outX, outY);
@@ -818,17 +909,36 @@ export function LocationMap({ map, players, location }: LocationMapProps) {
     return out;
   }, [roomSlots]);
 
+  // All connections (both same-floor and cross-floor) for the focused room
   const focusedConnections = useMemo(() => {
     if (!focusedRoomId) return [];
-    return validConnections
-      .filter((c) => c.from === focusedRoomId || c.to === focusedRoomId)
-      .map((c) => ({
-        otherRoom: c.from === focusedRoomId ? c.b : c.a,
+    const seen = new Set<string>();
+    const results: Array<{
+      otherRoom: LocationMapData["rooms"][number] & { floor: number; floorLabel: string };
+      label: string;
+      isLocked: boolean;
+      isSecret: boolean;
+      isCrossFloor: boolean;
+    }> = [];
+    for (const c of map.connections) {
+      if (c.from !== focusedRoomId && c.to !== focusedRoomId) continue;
+      const otherId = c.from === focusedRoomId ? c.to : c.from;
+      const otherRoom = allRoomsById[otherId];
+      const selfRoom = allRoomsById[focusedRoomId];
+      if (!otherRoom || !selfRoom) continue;
+      const key = `${otherId}:${c.label}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      results.push({
+        otherRoom,
         label: c.label,
-        isLocked: c.isLocked,
-        isSecret: c.isSecret,
-      }));
-  }, [focusedRoomId, validConnections]);
+        isLocked: /ล็อก|โซ่|ปิด|lock|closed|锁/i.test(c.label || ""),
+        isSecret: /ลับ|หลัง|หนีไฟ|secret|back|hidden|密/i.test(c.label || ""),
+        isCrossFloor: otherRoom.floor !== selfRoom.floor,
+      });
+    }
+    return results;
+  }, [focusedRoomId, map.connections, allRoomsById]);
 
   if (roomSlots.length === 0) return null;
 
@@ -856,13 +966,51 @@ export function LocationMap({ map, players, location }: LocationMapProps) {
         )}
       </div>
 
+      {/* Multi-Floor Switcher Tabs */}
+      {floors.length > 1 && (
+        <div className="mb-3 flex flex-wrap items-center gap-1.5">
+          <Layers className="mr-1 h-4 w-4 text-amber-300" />
+          {floors.map((fl) => {
+            const isActive = fl.floor === activeFloor;
+            const pinsOnFloor = Object.values(pins).filter(
+              (rid) => allRoomsById[rid]?.floor === fl.floor
+            ).length;
+            return (
+              <button
+                key={fl.floor}
+                type="button"
+                onClick={() => {
+                  setActiveFloor(fl.floor);
+                  setFocusedRoomId(null);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                  isActive
+                    ? "border-amber-400 bg-amber-500/20 text-amber-200 shadow-sm"
+                    : "border-white/10 bg-black/30 text-zinc-400 hover:bg-white/10 hover:text-zinc-200"
+                }`}
+              >
+                <span>{fl.label}</span>
+                {fl.hasCrimeScene && (
+                  <Skull className="h-3 w-3 text-rose-400" />
+                )}
+                {pinsOnFloor > 0 && (
+                  <span className="rounded-full bg-emerald-500/25 px-1.5 py-0.5 text-[10px] text-emerald-300">
+                    {pinsOnFloor}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Suspect Pin Selector Bar */}
       {players.length > 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-1.5 rounded-2xl border border-white/10 bg-black/30 p-2.5">
           <MapPin className="mx-1 h-3.5 w-3.5 shrink-0 text-emerald-400" />
           {players.map((p) => {
             const isSelected = selectedPlayerId === p.id;
-            const pinnedRoom = pins[p.id] ? roomById[pins[p.id]]?.name : null;
+            const pinnedInfo = pins[p.id] ? allRoomsById[pins[p.id]] : null;
             return (
               <button
                 key={p.id}
@@ -871,15 +1019,16 @@ export function LocationMap({ map, players, location }: LocationMapProps) {
                 className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-medium transition ${
                   isSelected
                     ? "border-emerald-400 bg-emerald-600 text-white shadow-sm"
-                    : pinnedRoom
+                    : pinnedInfo
                     ? "border-amber-400/50 bg-amber-500/20 text-amber-200"
                     : "border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10"
                 }`}
               >
                 <span>{p.name}</span>
-                {pinnedRoom && (
+                {pinnedInfo && (
                   <span className="rounded bg-black/30 px-1 text-[9px] opacity-85">
-                    @{pinnedRoom}
+                    @{pinnedInfo.name}
+                    {floors.length > 1 ? ` (${pinnedInfo.floorLabel})` : ""}
                   </span>
                 )}
               </button>
@@ -1034,24 +1183,43 @@ export function LocationMap({ map, players, location }: LocationMapProps) {
             ))}
           </svg>
 
-          {/* HTML Overlay for Crime Scene Badge & Interactive Suspect Pins */}
+          {/* HTML Overlay for Crime Scene Badge, Cross-Floor Stairs, & Interactive Suspect Pins */}
           <div className="pointer-events-none absolute inset-0 z-20">
             {roomSlots.map((slot) => {
               const pinnedHere = players.filter((p) => pins[p.id] === slot.id);
+              const stairsHere = crossFloorLinksByRoom[slot.id] ?? [];
               const leftPct = (slot.cx / 960) * 100;
               const badgeTopPct = ((slot.cy - 44) / 560) * 100;
               const pinTopPct = ((slot.cy + 42) / 560) * 100;
               return (
                 <div key={`ov-${slot.id}`}>
-                  {slot.is_crime_scene && (
+                  {(slot.is_crime_scene || stairsHere.length > 0) && (
                     <div
                       style={{ left: `${leftPct}%`, top: `${badgeTopPct}%` }}
-                      className="absolute -translate-x-1/2 rounded-full border border-rose-200/70 bg-rose-700 px-2.5 py-0.5 text-[10px] font-bold text-white shadow-md"
+                      className="pointer-events-auto absolute flex -translate-x-1/2 items-center gap-1"
                     >
-                      <span className="inline-flex items-center gap-1">
-                        <Skull className="h-3 w-3" />
-                        {t.mapCrimeScene}
-                      </span>
+                      {slot.is_crime_scene && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-rose-200/70 bg-rose-700 px-2.5 py-0.5 text-[10px] font-bold text-white shadow-md">
+                          <Skull className="h-3 w-3" />
+                          {t.mapCrimeScene}
+                        </span>
+                      )}
+                      {stairsHere.slice(0, 1).map((st, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveFloor(st.targetFloor);
+                            setFocusedRoomId(st.targetRoomId);
+                          }}
+                          className="inline-flex items-center gap-0.5 rounded-full border border-amber-200/70 bg-amber-600 px-2 py-0.5 text-[10px] font-bold text-white shadow-md transition hover:bg-amber-500"
+                          title={st.label || st.targetRoomName}
+                        >
+                          <ArrowUpDown className="h-2.5 w-2.5" />
+                          <span>→ {st.targetFloorLabel}</span>
+                        </button>
+                      ))}
                     </div>
                   )}
 
@@ -1106,17 +1274,24 @@ export function LocationMap({ map, players, location }: LocationMapProps) {
                 <button
                   key={i}
                   type="button"
-                  onClick={() => setFocusedRoomId(fc.otherRoom.id)}
+                  onClick={() => {
+                    setActiveFloor(fc.otherRoom.floor);
+                    setFocusedRoomId(fc.otherRoom.id);
+                  }}
                   className={`rounded-lg border px-2 py-0.5 text-[11px] font-medium transition hover:brightness-110 ${
                     fc.isLocked
                       ? "border-rose-400/50 bg-rose-500/20 text-rose-200"
+                      : fc.isCrossFloor
+                      ? "border-sky-400/50 bg-sky-500/20 text-sky-200"
                       : fc.isSecret
                       ? "border-amber-400/50 bg-amber-500/20 text-amber-200"
                       : "border-white/15 bg-black/30 text-zinc-200"
                   }`}
                 >
-                  → {fc.otherRoom.name}
-                  {fc.label ? ` (${fc.label})` : ""}
+                  {fc.isCrossFloor ? "🪜 " : "→ "}
+                  {fc.otherRoom.name}
+                  {fc.isCrossFloor ? ` (${fc.otherRoom.floorLabel})` : ""}
+                  {fc.label ? ` — ${fc.label}` : ""}
                 </button>
               ))}
             </div>
