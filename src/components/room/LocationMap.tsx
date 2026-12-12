@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpDown, Layers, Map, MapPin, RotateCcw, Skull } from "lucide-react";
+import { ArrowUpDown, Layers, Map as MapIcon, MapPin, RotateCcw, Skull } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import type { LocationMap as LocationMapData, PublicPlayerView } from "@/lib/types";
 
@@ -68,7 +68,7 @@ function detectMapTheme(location: string): MapTheme {
 // 5 Hand-Crafted Architectural Blueprint Templates (viewBox 960 x 560)
 const THEME_SLOTS: Record<
   MapTheme,
-  Array<Omit<PolyRoomSlot, "id" | "name" | "is_crime_scene" | "note">>
+  Array<Omit<PolyRoomSlot, "id" | "name" | "is_crime_scene" | "note" | "floor" | "floor_label">>
 > = {
   // 1. CRUISE SHIP — Pointed bow on right, curved stern on left, ocean outside!
   ship: [
@@ -946,7 +946,7 @@ export function LocationMap({ map, players, location }: LocationMapProps) {
     <section className="rounded-3xl border border-amber-400/25 bg-zinc-900/60 p-5 backdrop-blur-xl">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Map className="h-5 w-5 text-amber-300" />
+          <MapIcon className="h-5 w-5 text-amber-300" />
           <div>
             <h2 className="text-base font-bold text-white">
               {t.mapTitle}: <span className="text-amber-300">{location}</span>
