@@ -37,6 +37,26 @@ export const CharacterDossierSchema = z.object({
 
 export type CharacterDossier = z.infer<typeof CharacterDossierSchema>;
 
+export const LocationMapRoomSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  is_crime_scene: z.boolean(),
+  note: z.string().optional().default(""),
+});
+
+export const LocationMapConnectionSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  label: z.string().optional().default(""),
+});
+
+export const LocationMapSchema = z.object({
+  rooms: z.array(LocationMapRoomSchema),
+  connections: z.array(LocationMapConnectionSchema),
+});
+
+export type LocationMap = z.infer<typeof LocationMapSchema>;
+
 export const GeneratedCaseSchema = z.object({
   location_analysis: z
     .object({
@@ -46,6 +66,7 @@ export const GeneratedCaseSchema = z.object({
       possible_incidents: z.string(),
     })
     .optional(),
+  location_map: LocationMapSchema.optional(),
   ground_truth: z.object({
     murderer_name: z.string(),
     motive_or_accident: z.string(),
@@ -120,6 +141,7 @@ export interface VotingState {
 
 export interface PublicCaseData {
   victim?: GeneratedCase["victim"] | null;
+  location_map?: LocationMap | null;
   timeline?: GeneratedCase["timeline"];
   global_clues?: GeneratedCase["global_clues"];
   public_profiles?: PublicProfile[];
@@ -204,6 +226,7 @@ export interface PublicRoomView {
   game_ends_at: string | null;
   players: PublicPlayerView[];
   victim: GeneratedCase["victim"] | null;
+  location_map?: LocationMap | null;
   timeline: GeneratedCase["timeline"];
   global_clues: GeneratedCase["global_clues"];
   chat_messages: ChatMessage[];

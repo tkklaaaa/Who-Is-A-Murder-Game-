@@ -116,6 +116,7 @@ export async function POST(
         game_ends_at: gameEndsAt,
         public_case: {
           victim: generated.victim,
+          location_map: generated.location_map ?? null,
           timeline: generated.timeline,
           global_clues: generated.global_clues,
           public_profiles: publicProfiles,

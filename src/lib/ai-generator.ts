@@ -47,6 +47,37 @@ const GEMINI_RESPONSE_SCHEMA = {
       },
       required: ["setting_type", "sub_areas", "realistic_time_range", "possible_incidents"],
     },
+    location_map: {
+      type: "OBJECT",
+      properties: {
+        rooms: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              id: { type: "STRING" },
+              name: { type: "STRING" },
+              is_crime_scene: { type: "BOOLEAN" },
+              note: { type: "STRING" },
+            },
+            required: ["id", "name", "is_crime_scene", "note"],
+          },
+        },
+        connections: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              from: { type: "STRING" },
+              to: { type: "STRING" },
+              label: { type: "STRING" },
+            },
+            required: ["from", "to", "label"],
+          },
+        },
+      },
+      required: ["rooms", "connections"],
+    },
     ground_truth: {
       type: "OBJECT",
       properties: {
@@ -141,6 +172,7 @@ const GEMINI_RESPONSE_SCHEMA = {
   },
   required: [
     "location_analysis",
+    "location_map",
     "ground_truth",
     "victim",
     "timeline",
@@ -299,13 +331,16 @@ ${playersJson}
 - **ของติดตัวถูกส่งต่อ/ทำหาย/ยืมได้เฉพาะเมื่อมีที่มาชัดเจนในคำให้การ** ห้ามสลับของติดตัวมั่วโดยไม่มีเหตุผล
 
 กฎเหล็กในการแต่งเรื่อง:
-0. **วิเคราะห์สถานที่ก่อนแต่งเรื่อง (location_analysis — สำคัญมาก!)**:
+0. **วิเคราะห์สถานที่และวาดแผนผังก่อนแต่งเรื่อง (location_analysis + location_map — สำคัญมาก!)**:
    - ก่อนเริ่มคิดคดี ให้วิเคราะห์สถานที่ "${location}" ออกมาเป็น:
      - setting_type: ประเภทและบรรยากาศจริงของสถานที่นี้
-     - sub_areas: โซนหรือห้องย่อยที่สมจริง 4-6 จุด (เช่น ถ้ารถไฟ = ตู้เสบียง, ตู้พักส่วนตัว, ห้องเครื่อง, ทางเดินเชื่อมโบกี้; ถ้าโรงพยาบาล = ห้องจ่ายยา, ห้องเวชระเบียน, ICU, ลิฟต์ขนผู้ป่วย; ถ้าผับ = เคาน์เตอร์บาร์, โซน VIP, บูธดีเจ, ซอยข้างร้าน)
+     - sub_areas: โซนหรือห้องย่อยที่สมจริง 5-6 จุด (เช่น ถ้ารถไฟ = ตู้เสบียง, ตู้พักส่วนตัว, ห้องเครื่อง, ทางเดินเชื่อมโบกี้; ถ้าโรงพยาบาล = ห้องจ่ายยา, ห้องเวชระเบียน, ICU, ลิฟต์ขนผู้ป่วย; ถ้าผับ = เคาน์เตอร์บาร์, โซน VIP, บูธดีเจ, ห้องสต็อก, ห้องน้ำ, ซอยข้างร้าน)
      - realistic_time_range: ช่วงเวลาที่สมเหตุสมผลกับสถานที่นี้จริงๆ (ห้ามตื่นกินข้าวเช้าในผับ!)
      - possible_incidents: เหตุการณ์เฉพาะทางที่เกิดขึ้นได้จริงในสถานที่นี้ (เช่น รถไฟขัดข้องหยุดกลางรางไฟดับ, คัตเอาต์ไฟสำรองตัด, เครื่องเสียงช็อต)
-   - **ทุกเหตุการณ์ใน timeline, สภาพศพ, คำให้การทุกคน และคำใบ้รวม ต้องอ้างอิงและเกิดขึ้นใน sub_areas และ realistic_time_range ที่วิเคราะห์ไว้เท่านั้น ห้ามหลุดธีมสถานที่เด็ดขาด!**
+   - **สร้างแผนผัง location_map ทันทีก่อนแต่งเรื่อง**:
+     - rooms: ห้อง/โซนย่อย 5-6 ห้อง (ใช้ id เป็น "r1", "r2", "r3", "r4", "r5", "r6", name ตรงกับ sub_areas, กำหนด is_crime_scene: true แค่ 1 ห้องที่เป็นจุดพบศพ, และ note สั้นๆ บอกจุดเด่นหรือเงื่อนไขของห้องนั้น เช่น "ล็อกหลัง 22:00 น." หรือ "มองเห็นโถงกลาง")
+     - connections: เส้นทางเชื่อมระหว่างห้อง 5-8 เส้น (ระบุ from และ to ด้วย id ห้อง เช่น "r1" -> "r2", พร้อม label สั้นๆ เช่น "ประตูเชื่อม", "ทางเดินกลาง", "ประตูคล้องโซ่", "บันได")
+   - **ทุกเหตุการณ์ใน timeline, สภาพศพ, คำให้การทุกคน และคำใบ้รวม ต้องอ้างอิงชื่อห้องและเส้นทางเดินตาม location_map ที่สร้างไว้ 100% ห้ามตั้งชื่อห้องนอกแผนผังหรือเดินทะลุห้องที่ไม่มีเส้นเชื่อม!**
 1. ผู้เสียชีวิตต้องเป็นตัวละครสมมุติ (NPC) ที่เข้ากับสถานที่ ห้ามฆ่าผู้เล่นคนใดคนหนึ่งในรายชื่อ **ตั้งชื่อผู้เสียชีวิตให้สดใหม่ น่าจดจำ และหลากหลาย** (ห้ามใช้ชื่อซ้ำซากอย่าง สมชาย, สมศักดิ์, คุณแอน, เจ๊ไฝ, หมอเอก, น้องมินนี่ ให้คิดชื่อ-ฉายาใหม่ที่เข้ากับสถานที่และภาษาของรอบนี้!) สภาพศพต้องบรรยายให้เห็นภาพชัดเจน มีเบาะแสที่คนทั่วไปสังเกตได้ 2-3 อย่าง (อ้างอิงแนวทางรูปแบบการตายและลักษณะการพบศพที่สุ่มให้ข้างบน) — เขียนด้วยภาษาธรรมดา อ่านง่าย ไม่ต้องใช้ศัพท์แพทย์หรือวิชาการ **ส่วนเรื่องอาวุธให้ใบ้ได้แบบกำกวมเท่านั้น ห้ามชัดเจนจนเดาออกทันที!** (บรรยายให้กว้างพอที่จะเข้าข่ายของติดตัวหลายคนหรือของที่มีอยู่ในสถานที่ได้ เช่น แค่รอยช้ำจากของแข็ง, รอยบาดบางๆ, หรือคราบ/กลิ่นแปลกที่ตีความได้หลายทาง ห้ามบอกรูปร่าง ขนาด หรือชนิดอาวุธที่ชี้ตรงไปหาของติดตัวใครคนเดียวเด็ดขาด)
 2. คิด ground_truth ให้จบและสมเหตุสมผลก่อนเป็นอันดับแรก (murderer_name ต้องระบุชื่อฆาตกรครบ: "${murdererNamesStr}") โดยใน how_clues_connect ต้องเขียนอธิบายให้เข้าใจง่ายเป็น 3 ขั้น:
    - 1) เวลาและวิธีลงมือจริง (รู้ได้ยังไงจากเบาะแสไหน + เบาะแสไหน)
@@ -804,6 +839,106 @@ function buildAnyFallbackCase(
 
   if (murderers.length > 1) {
     base.ground_truth.murderer_name = murderers.map((m) => m.name).join(" & ");
+  }
+
+  if (!base.location_map) {
+    const cat = detectLocationCategory(location);
+    const fallbackMaps: Record<
+      LocationCategory,
+      NonNullable<GeneratedCase["location_map"]>
+    > = {
+      nightlife: {
+        rooms: [
+          { id: "r1", name: "เคาน์เตอร์บาร์", is_crime_scene: false, note: "เห็นคนเดินผ่านโถงกลาง" },
+          { id: "r2", name: "ฟลอร์เต้นรำ", is_crime_scene: false, note: "เสียงเพลงดังกลบเสียง" },
+          { id: "r3", name: "บูธดีเจ", is_crime_scene: false, note: "คุมไฟและเครื่องเสียง" },
+          { id: "r4", name: "โซน VIP", is_crime_scene: true, note: "ม่านกั้นทึบ" },
+          { id: "r5", name: "ห้องสต็อกหลังร้าน", is_crime_scene: false, note: "ประตูคล้องโซ่ช่วงดึก" },
+          { id: "r6", name: "ห้องน้ำ", is_crime_scene: false, note: "มุมอับทางเดิน" },
+        ],
+        connections: [
+          { from: "r1", to: "r2", label: "ทางเดินหลัก" },
+          { from: "r2", to: "r3", label: "บันไดขึ้นบูธ" },
+          { from: "r2", to: "r4", label: "ม่าน VIP" },
+          { from: "r1", to: "r5", label: "ประตูพนักงาน" },
+          { from: "r4", to: "r5", label: "ทางเชื่อมหลัง" },
+          { from: "r2", to: "r6", label: "ซอกทางเดิน" },
+        ],
+      },
+      hospital: {
+        rooms: [
+          { id: "r1", name: "เคาน์เตอร์พยาบาล", is_crime_scene: false, note: "มองเห็นโถงหน้าห้อง" },
+          { id: "r2", name: "ห้องจ่ายยา", is_crime_scene: false, note: "ต้องใช้คีย์การ์ด" },
+          { id: "r3", name: "ห้องพัก VIP", is_crime_scene: true, note: "ล็อกจากด้านใน" },
+          { id: "r4", name: "โถงลิฟต์ผู้ป่วย", is_crime_scene: false, note: "จุดเชื่อมต่อหลัก" },
+          { id: "r5", name: "ห้องเวชระเบียน", is_crime_scene: false, note: "ไฟสลัว" },
+          { id: "r6", name: "บันไดหนีไฟ", is_crime_scene: false, note: "ไม่มีกล้อง" },
+        ],
+        connections: [
+          { from: "r1", to: "r2", label: "ประตูคีย์การ์ด" },
+          { from: "r1", to: "r4", label: "โถงกลาง" },
+          { from: "r4", to: "r3", label: "ทางเดิน VIP" },
+          { from: "r4", to: "r5", label: "ประตูเชื่อม" },
+          { from: "r3", to: "r6", label: "ประตูหนีไฟ" },
+          { from: "r5", to: "r6", label: "ทางออกหลัง" },
+        ],
+      },
+      office: {
+        rooms: [
+          { id: "r1", name: "โซนโต๊ะทำงาน", is_crime_scene: false, note: "เปิดโล่ง" },
+          { id: "r2", name: "ห้องประชุมใหญ่", is_crime_scene: false, note: "กระจกใส" },
+          { id: "r3", name: "ห้องผู้บริหาร", is_crime_scene: true, note: "เก็บเสียงดี" },
+          { id: "r4", name: "มุมชงกาแฟ", is_crime_scene: false, note: "ได้ยินเสียงโถง" },
+          { id: "r5", name: "ห้องเอกสาร / IT", is_crime_scene: false, note: "ล็อกอัตโนมัติ" },
+          { id: "r6", name: "โถงลิฟต์", is_crime_scene: false, note: "ทางเข้าออกหลัก" },
+        ],
+        connections: [
+          { from: "r6", to: "r1", label: "ประตูกระจก" },
+          { from: "r1", to: "r2", label: "ทางเดินกลาง" },
+          { from: "r1", to: "r4", label: "ซอกทางเดิน" },
+          { from: "r2", to: "r3", label: "ประตูเชื่อม" },
+          { from: "r4", to: "r5", label: "ประตูคีย์การ์ด" },
+          { from: "r3", to: "r5", label: "ทางเดินหลัง" },
+        ],
+      },
+      food: {
+        rooms: [
+          { id: "r1", name: "โซนโต๊ะลูกค้า", is_crime_scene: false, note: "คนพลุกพล่าน" },
+          { id: "r2", name: "เคาน์เตอร์แคชเชียร์", is_crime_scene: false, note: "เห็นหน้าร้าน" },
+          { id: "r3", name: "ครัวใหญ่", is_crime_scene: false, note: "เสียงดังตลอดเวลา" },
+          { id: "r4", name: "ห้องเก็บวัตถุดิบ", is_crime_scene: true, note: "มุมอับหลังร้าน" },
+          { id: "r5", name: "โซนล้างจาน", is_crime_scene: false, note: "พื้นเปียกลื่น" },
+          { id: "r6", name: "ห้องน้ำหลังร้าน", is_crime_scene: false, note: "ไฟติดๆ ดับๆ" },
+        ],
+        connections: [
+          { from: "r2", to: "r1", label: "ทางเดินหน้าร้าน" },
+          { from: "r1", to: "r3", label: "ช่องเสิร์ฟ" },
+          { from: "r3", to: "r4", label: "ประตูห้องเย็น" },
+          { from: "r3", to: "r5", label: "ทางเชื่อมครัว" },
+          { from: "r5", to: "r4", label: "ทางเดินหลัง" },
+          { from: "r1", to: "r6", label: "ซอกข้างร้าน" },
+        ],
+      },
+      stay: {
+        rooms: [
+          { id: "r1", name: "โถงรับแขกกลาง", is_crime_scene: false, note: "จุดรวมตัวหลัก" },
+          { id: "r2", name: "ห้องอาหาร / ครัว", is_crime_scene: false, note: "มีทางออกสวน" },
+          { id: "r3", name: "ห้องพักผู้ตาย", is_crime_scene: true, note: "ล็อกจากด้านใน" },
+          { id: "r4", name: "ระเบียง / สวนนอก", is_crime_scene: false, note: "มืดและลมแรง" },
+          { id: "r5", name: "ห้องเก็บของ", is_crime_scene: false, note: "ตู้ไฟหลักอยู่ที่นี่" },
+          { id: "r6", name: "โถงทางเดินชั้นบน", is_crime_scene: false, note: "พื้นไม้มีเสียง" },
+        ],
+        connections: [
+          { from: "r1", to: "r2", label: "ประตูเปิดโล่ง" },
+          { from: "r1", to: "r6", label: "บันไดกลาง" },
+          { from: "r6", to: "r3", label: "ทางเดินห้องพัก" },
+          { from: "r2", to: "r4", label: "ประตูกระจก" },
+          { from: "r3", to: "r4", label: "ระเบียงเชื่อม" },
+          { from: "r1", to: "r5", label: "ประตูใต้บันได" },
+        ],
+      },
+    };
+    base.location_map = fallbackMaps[cat];
   }
 
   if (!base.player_dossiers || base.player_dossiers.length === 0) {

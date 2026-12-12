@@ -86,6 +86,7 @@ export async function GET(
       game_ends_at: room.game_ends_at,
       players: publicPlayers,
       victim: room.public_case?.victim ?? null,
+      location_map: room.public_case?.location_map ?? null,
       timeline: room.public_case?.timeline ?? [],
       global_clues: showGlobalClues ? room.public_case?.global_clues ?? [] : [],
       chat_messages: room.public_case?.chat_messages ?? [],

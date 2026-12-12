@@ -208,6 +208,10 @@ const TRANSLATIONS = {
     autoPhaseOff: "ออโต้ตามเวลา: ปิด",
     chatSilencedHint: "🔇 คุณถูกสังหารกลางเกมแล้ว (อ่านแชทได้แต่ส่งข้อความไม่ได้จนกว่าจะเฉลยคดี)",
     voiceForceMuted: "ถูกปิดไมค์ (เสียชีวิต)",
+    mapTitle: "แผนผังสถานที่เกิดเหตุ",
+    mapCrimeScene: "จุดพบศพ",
+    mapPinHint: "แตะชื่อเพื่อนด้านล่าง แล้วแตะห้องเพื่อปักหมุดช่วยไล่ไทม์ไลน์ (เห็นเฉพาะจอคุณ)",
+    mapClearPins: "ล้างหมุด",
   },
   en: {
     home: "Home",
@@ -411,6 +415,10 @@ const TRANSLATIONS = {
     autoPhaseOff: "Auto-Timer: OFF",
     chatSilencedHint: "🔇 You were killed mid-game (read-only until reveal).",
     voiceForceMuted: "Muted (Killed)",
+    mapTitle: "Crime Scene Floor Plan",
+    mapCrimeScene: "Crime Scene",
+    mapPinHint: "Tap a suspect below, then tap any room to pin their position (visible only to you)",
+    mapClearPins: "Clear Pins",
   },
   zh: {
     home: "首页",
@@ -613,6 +621,10 @@ const TRANSLATIONS = {
     autoPhaseOff: "自动计时：关",
     chatSilencedHint: "🔇 你已中途遇害（揭晓前仅可查看聊天，无法发言）。",
     voiceForceMuted: "已禁麦（遇害）",
+    mapTitle: "案发现场平面图",
+    mapCrimeScene: "发现尸体处",
+    mapPinHint: "点击下方嫌疑人名字，再点击房间即可标记位置（仅自己可见）",
+    mapClearPins: "清除标记",
   },
 } as const;
 

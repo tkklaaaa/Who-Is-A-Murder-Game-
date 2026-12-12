@@ -11,6 +11,7 @@ import {
   Skull,
   Users,
 } from "lucide-react";
+import { LocationMap } from "@/components/room/LocationMap";
 import { useLanguage } from "@/lib/i18n";
 import type { PlayerPrivateView, PublicRoomView } from "@/lib/types";
 
@@ -445,6 +446,14 @@ export function GameTabsView({
                 </div>
               </div>
             </section>
+          )}
+
+          {room.location_map && room.location_map.rooms.length > 0 && (
+            <LocationMap
+              map={room.location_map}
+              players={room.players}
+              location={room.location}
+            />
           )}
 
           {room.global_clues.length > 0 && (

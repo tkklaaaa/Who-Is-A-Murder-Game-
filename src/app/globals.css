@@ -77,7 +77,8 @@ html.light .bg-rose-950\/15,
 html.light .bg-rose-950\/20,
 html.light .bg-rose-950\/30,
 html.light .bg-rose-950\/40,
-html.light .bg-rose-950\/50 {
+html.light .bg-rose-950\/50,
+html.light .bg-rose-950\/90 {
   background-color: rgba(255, 241, 242, 0.95) !important;
 }
 
