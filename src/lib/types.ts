@@ -142,6 +142,7 @@ export interface VotingState {
 export interface PublicCaseData {
   victim?: GeneratedCase["victim"] | null;
   location_map?: LocationMap | null;
+  map_image_url?: string | null;
   timeline?: GeneratedCase["timeline"];
   global_clues?: GeneratedCase["global_clues"];
   public_profiles?: PublicProfile[];
@@ -227,6 +228,7 @@ export interface PublicRoomView {
   players: PublicPlayerView[];
   victim: GeneratedCase["victim"] | null;
   location_map?: LocationMap | null;
+  map_image_url?: string | null;
   timeline: GeneratedCase["timeline"];
   global_clues: GeneratedCase["global_clues"];
   chat_messages: ChatMessage[];

@@ -1,12 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Map, MapPin, RotateCcw, Skull } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Image as ImageIcon, Loader2, Map, MapPin, RotateCcw, Skull } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import type { LocationMap as LocationMapData, PublicPlayerView } from "@/lib/types";
 
 interface LocationMapProps {
+  roomCode: string;
   map: LocationMapData;
+  mapImageUrl?: string | null;
   players: PublicPlayerView[];
   location: string;
 }
@@ -130,11 +132,54 @@ function buildOrthogonalPath(a: RoomSlot, b: RoomSlot): { d: string; midX: numbe
   };
 }
 
-export function LocationMap({ map, players, location }: LocationMapProps) {
-  const { t } = useLanguage();
+export function LocationMap({
+  roomCode,
+  map,
+  mapImageUrl,
+  players,
+  location,
+}: LocationMapProps) {
+  const { t, lang } = useLanguage();
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [focusedRoomId, setFocusedRoomId] = useState<string | null>(null);
   const [pins, setPins] = useState<Record<string, string>>({});
+  const [localImageUrl, setLocalImageUrl] = useState<string | null>(mapImageUrl ?? null);
+  const [loadingImage, setLoadingImage] = useState(false);
+  const [viewMode, setViewMode] = useState<"image" | "blueprint">("image");
+  const requestedRef = useRef(false);
+
+  useEffect(() => {
+    if (mapImageUrl) {
+      setLocalImageUrl(mapImageUrl);
+    }
+  }, [mapImageUrl]);
+
+  // Auto-generate illustrated top-down AI map image once per round
+  useEffect(() => {
+    if (localImageUrl || mapImageUrl || requestedRef.current || !roomCode) return;
+    requestedRef.current = true;
+    setLoadingImage(true);
+    fetch(`/api/rooms/${roomCode}/map-image`, { method: "POST" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { map_image_url?: string } | null) => {
+        if (data?.map_image_url) {
+          setLocalImageUrl(data.map_image_url);
+        }
+      })
+      .catch(() => {
+        // Fallback smoothly to tactical blueprint
+      })
+      .finally(() => {
+        setLoadingImage(false);
+      });
+  }, [roomCode, localImageUrl, mapImageUrl]);
+
+  const effectiveImageUrl = localImageUrl ?? mapImageUrl ?? null;
+  const showImageMode = Boolean(effectiveImageUrl && viewMode === "image");
+  const imageTabLabel = lang === "en" ? "Map Image" : lang === "zh" ? "实景地图" : "รูปแผนที่";
+  const blueprintTabLabel = lang === "en" ? "Blueprint" : lang === "zh" ? "结构图" : "แผนผัง";
+  const drawingLabel =
+    lang === "en" ? "Drawing AI map..." : lang === "zh" ? "正在绘制地图..." : "กำลังวาดรูปแผนที่...";
 
   const roomSlots = useMemo(() => buildAmongUsSlots(map.rooms), [map.rooms]);
 
@@ -214,16 +259,51 @@ export function LocationMap({ map, players, location }: LocationMapProps) {
             <p className="text-[11px] text-zinc-400">{t.mapPinHint}</p>
           </div>
         </div>
-        {hasPins && (
-          <button
-            type="button"
-            onClick={() => setPins({})}
-            className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-medium text-zinc-300 transition hover:bg-white/10"
-          >
-            <RotateCcw className="h-3 w-3" />
-            <span>{t.mapClearPins}</span>
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {loadingImage && (
+            <span className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-400/30 bg-indigo-500/15 px-2.5 py-1 text-[11px] text-indigo-200">
+              <Loader2 className="h-3 w-3 animate-spin" />
+              <span>{drawingLabel}</span>
+            </span>
+          )}
+          {effectiveImageUrl && (
+            <div className="inline-flex rounded-xl border border-white/10 bg-black/40 p-0.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setViewMode("image")}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-medium transition ${
+                  viewMode === "image"
+                    ? "bg-blue-600 text-white"
+                    : "text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                <ImageIcon className="h-3 w-3" />
+                <span>{imageTabLabel}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("blueprint")}
+                className={`rounded-lg px-2.5 py-1 font-medium transition ${
+                  viewMode === "blueprint"
+                    ? "bg-blue-600 text-white"
+                    : "text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                {blueprintTabLabel}
+              </button>
+            </div>
+          )}
+          {hasPins && (
+            <button
+              type="button"
+              onClick={() => setPins({})}
+              className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-medium text-zinc-300 transition hover:bg-white/10"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span>{t.mapClearPins}</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Suspect Pin Selector Bar */}
@@ -258,7 +338,7 @@ export function LocationMap({ map, players, location }: LocationMapProps) {
         </div>
       )}
 
-      {/* Among Us Tactical Blueprint Canvas */}
+      {/* Illustrated AI Map Mode OR Among Us Tactical Blueprint */}
       <div className="overflow-x-auto pb-1">
         <div
           className="relative min-w-[660px] overflow-hidden rounded-2xl border border-blue-400/25"
@@ -267,17 +347,80 @@ export function LocationMap({ map, players, location }: LocationMapProps) {
               "radial-gradient(circle at 50% 50%, rgba(15, 23, 42, 0.92), rgba(9, 11, 18, 0.98))",
           }}
         >
-          {/* Subtle Blueprint Grid Overlay */}
-          <div
-            className="pointer-events-none absolute inset-0 opacity-30"
-            style={{
-              backgroundImage:
-                "linear-gradient(rgba(147, 197, 253, 0.14) 1px, transparent 1px), linear-gradient(90deg, rgba(147, 197, 253, 0.14) 1px, transparent 1px)",
-              backgroundSize: "28px 28px",
-            }}
-          />
+          {showImageMode && effectiveImageUrl ? (
+            <div className="relative aspect-[16/9] w-full">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={effectiveImageUrl}
+                alt={location}
+                className="h-full w-full object-cover"
+              />
+              {/* Subtle dark gradient so room labels & pins stay crisp */}
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/25 via-transparent to-black/35" />
 
-          <svg viewBox="0 0 920 480" className="relative z-10 block h-auto w-full select-none">
+              {/* Interactive Room Markers & Suspect Pins overlaid on the AI Map Image */}
+              <div className="absolute inset-0 z-20">
+                {roomSlots.map((r) => {
+                  const pinnedHere = players.filter((p) => pins[p.id] === r.id);
+                  const leftPct = (r.cx / 920) * 100;
+                  const topPct = (r.cy / 480) * 100;
+                  return (
+                    <div
+                      key={`img-rm-${r.id}`}
+                      onClick={() => handleRoomClick(r.id)}
+                      style={{ left: `${leftPct}%`, top: `${topPct}%` }}
+                      className={`absolute flex max-w-[26%] -translate-x-1/2 -translate-y-1/2 cursor-pointer flex-col items-center gap-1 rounded-2xl border px-3 py-2 text-center shadow-xl backdrop-blur-md transition hover:scale-105 ${
+                        r.is_crime_scene
+                          ? "border-rose-400/80 bg-rose-950/80 text-white"
+                          : "border-white/25 bg-black/70 text-white hover:border-blue-400"
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5">
+                        {r.is_crime_scene && (
+                          <Skull className="h-3.5 w-3.5 shrink-0 text-rose-400" />
+                        )}
+                        <span className="text-xs font-bold leading-tight">{r.name}</span>
+                      </div>
+                      {r.note && (
+                        <span className="text-[10px] leading-snug text-zinc-200/90">
+                          {r.note.length > 32 ? `${r.note.slice(0, 32)}…` : r.note}
+                        </span>
+                      )}
+                      {pinnedHere.length > 0 && (
+                        <div className="mt-1 flex flex-wrap justify-center gap-1">
+                          {pinnedHere.map((p) => (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={(e) => removePin(p.id, e)}
+                              className={`inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 text-[10px] font-bold shadow ${
+                                playerColorMap[p.id]
+                              }`}
+                            >
+                              <span>{p.name}</span>
+                              <span className="opacity-80">×</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Subtle Blueprint Grid Overlay */}
+              <div
+                className="pointer-events-none absolute inset-0 opacity-30"
+                style={{
+                  backgroundImage:
+                    "linear-gradient(rgba(147, 197, 253, 0.14) 1px, transparent 1px), linear-gradient(90deg, rgba(147, 197, 253, 0.14) 1px, transparent 1px)",
+                  backgroundSize: "28px 28px",
+                }}
+              />
+
+              <svg viewBox="0 0 920 480" className="relative z-10 block h-auto w-full select-none">
             {/* PASS 1: Corridor Outer White Walls */}
             {validConnections.map((c, idx) => (
               <path
@@ -472,6 +615,8 @@ export function LocationMap({ map, players, location }: LocationMapProps) {
               );
             })}
           </div>
+            </>
+          )}
         </div>
       </div>
 
