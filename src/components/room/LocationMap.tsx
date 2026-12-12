@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpDown, Layers, Map as MapIcon, MapPin, RotateCcw, Skull } from "lucide-react";
+import { Layers, Map as MapIcon, MapPin, RotateCcw, Skull } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import type { LocationMap as LocationMapData, PublicPlayerView } from "@/lib/types";
 
@@ -779,10 +779,21 @@ export function LocationMap({ map, players, location }: LocationMapProps) {
 
   const roomSlots = useMemo<PolyRoomSlot[]>(() => {
     const template = THEME_SLOTS[theme];
-    return activeFloorRooms.slice(0, 6).map((r, idx) => ({
+    const sliced = activeFloorRooms.slice(0, 6);
+    // Distribute rooms across top & bottom so 3-4 room floors never leave bottom half empty
+    const indexMapByCount: Record<number, number[]> = {
+      1: [1],
+      2: [0, 2],
+      3: [0, 2, 4],
+      4: [0, 2, 3, 5],
+      5: [0, 1, 2, 3, 5],
+      6: [0, 1, 2, 3, 4, 5],
+    };
+    const indices = indexMapByCount[sliced.length] ?? [0, 1, 2, 3, 4, 5];
+    return sliced.map((r, idx) => ({
       ...r,
       floor: r.floor ?? 1,
-      ...template[idx],
+      ...template[indices[idx] ?? idx],
     }));
   }, [activeFloorRooms, theme]);
 
@@ -1181,45 +1192,125 @@ export function LocationMap({ map, players, location }: LocationMapProps) {
                 />
               </g>
             ))}
+
+            {/* Architectural Top-Down Staircases for Cross-Floor Connections */}
+            {roomSlots.map((slot) => {
+              const stairsHere = crossFloorLinksByRoom[slot.id] ?? [];
+              if (stairsHere.length === 0) return null;
+              const st = stairsHere[0];
+              const goingUp = st.targetFloor > activeFloor;
+              // Position staircase neatly along the hallway side of the room
+              const stairX = slot.cx;
+              const stairY = slot.cy < 260 ? slot.cy + 88 : slot.cy - 88;
+
+              return (
+                <g
+                  key={`stair-${slot.id}`}
+                  transform={`translate(${stairX}, ${stairY})`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveFloor(st.targetFloor);
+                    setFocusedRoomId(st.targetRoomId);
+                  }}
+                  className="cursor-pointer transition-transform hover:scale-105"
+                >
+                  {/* Stairwell Outer Frame & Handrails */}
+                  <rect
+                    x={-48}
+                    y={-22}
+                    width={96}
+                    height={44}
+                    rx={5}
+                    fill="#3a2a1d"
+                    stroke="#181512"
+                    strokeWidth={3}
+                  />
+                  {/* Individual Wooden Stair Treads (with depth shading) */}
+                  {[0, 1, 2, 3, 4, 5, 6].map((step) => {
+                    const shade = goingUp
+                      ? 125 + step * 16
+                      : 220 - step * 16;
+                    return (
+                      <rect
+                        key={step}
+                        x={-42 + step * 12}
+                        y={-17}
+                        width={11}
+                        height={34}
+                        fill={`rgb(${shade}, ${Math.round(shade * 0.78)}, ${Math.round(shade * 0.52)})`}
+                        stroke="#261b12"
+                        strokeWidth={1.2}
+                      />
+                    );
+                  })}
+                  {/* Top & Bottom Handrail Bars */}
+                  <line x1={-46} y1={-19} x2={46} y2={-19} stroke="#fde68a" strokeWidth={2.5} />
+                  <line x1={-46} y1={19} x2={46} y2={19} stroke="#fde68a" strokeWidth={2.5} />
+
+                  {/* Direction Arrow Overlay */}
+                  <path
+                    d={goingUp ? "M -18 0 H 18 M 10 -7 L 18 0 L 10 7" : "M 18 0 H -18 M -10 -7 L -18 0 L -10 7"}
+                    fill="none"
+                    stroke="#181512"
+                    strokeWidth={4.5}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d={goingUp ? "M -18 0 H 18 M 10 -7 L 18 0 L 10 7" : "M 18 0 H -18 M -10 -7 L -18 0 L -10 7"}
+                    fill="none"
+                    stroke="#fef08a"
+                    strokeWidth={2.2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+
+                  {/* Crisp Floor Target Pill Below Staircase */}
+                  <rect
+                    x={-44}
+                    y={24}
+                    width={88}
+                    height={19}
+                    rx={9.5}
+                    fill="#181512"
+                    fillOpacity={0.9}
+                    stroke="#f59e0b"
+                    strokeWidth={1.4}
+                  />
+                  <text
+                    x={0}
+                    y={37}
+                    textAnchor="middle"
+                    fill="#fde68a"
+                    fontSize={10.5}
+                    fontWeight="700"
+                  >
+                    {goingUp ? "▲ " : "▼ "}
+                    {st.targetFloorLabel}
+                  </text>
+                </g>
+              );
+            })}
           </svg>
 
-          {/* HTML Overlay for Crime Scene Badge, Cross-Floor Stairs, & Interactive Suspect Pins */}
+          {/* HTML Overlay for Crime Scene Badge & Interactive Suspect Pins */}
           <div className="pointer-events-none absolute inset-0 z-20">
             {roomSlots.map((slot) => {
               const pinnedHere = players.filter((p) => pins[p.id] === slot.id);
-              const stairsHere = crossFloorLinksByRoom[slot.id] ?? [];
               const leftPct = (slot.cx / 960) * 100;
               const badgeTopPct = ((slot.cy - 44) / 560) * 100;
               const pinTopPct = ((slot.cy + 42) / 560) * 100;
               return (
                 <div key={`ov-${slot.id}`}>
-                  {(slot.is_crime_scene || stairsHere.length > 0) && (
+                  {slot.is_crime_scene && (
                     <div
                       style={{ left: `${leftPct}%`, top: `${badgeTopPct}%` }}
-                      className="pointer-events-auto absolute flex -translate-x-1/2 items-center gap-1"
+                      className="absolute -translate-x-1/2 rounded-full border border-rose-200/70 bg-rose-700 px-2.5 py-0.5 text-[10px] font-bold text-white shadow-md"
                     >
-                      {slot.is_crime_scene && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-rose-200/70 bg-rose-700 px-2.5 py-0.5 text-[10px] font-bold text-white shadow-md">
-                          <Skull className="h-3 w-3" />
-                          {t.mapCrimeScene}
-                        </span>
-                      )}
-                      {stairsHere.slice(0, 1).map((st, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setActiveFloor(st.targetFloor);
-                            setFocusedRoomId(st.targetRoomId);
-                          }}
-                          className="inline-flex items-center gap-0.5 rounded-full border border-amber-200/70 bg-amber-600 px-2 py-0.5 text-[10px] font-bold text-white shadow-md transition hover:bg-amber-500"
-                          title={st.label || st.targetRoomName}
-                        >
-                          <ArrowUpDown className="h-2.5 w-2.5" />
-                          <span>→ {st.targetFloorLabel}</span>
-                        </button>
-                      ))}
+                      <span className="inline-flex items-center gap-1">
+                        <Skull className="h-3 w-3" />
+                        {t.mapCrimeScene}
+                      </span>
                     </div>
                   )}
 
