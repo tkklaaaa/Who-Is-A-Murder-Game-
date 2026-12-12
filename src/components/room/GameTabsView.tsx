@@ -450,9 +450,7 @@ export function GameTabsView({
 
           {room.location_map && room.location_map.rooms.length > 0 && (
             <LocationMap
-              roomCode={room.code}
               map={room.location_map}
-              mapImageUrl={room.map_image_url}
               players={room.players}
               location={room.location}
             />
