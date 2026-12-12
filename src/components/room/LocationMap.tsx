@@ -511,16 +511,21 @@ function RoomInteriorDetails({ slot }: { slot: PolyRoomSlot }) {
 
 function ThemeBackdrop({
   theme,
+  floor,
   hallwayLabel,
 }: {
   theme: MapTheme;
+  floor: number;
   hallwayLabel: string;
 }) {
+  const isUpperFloor = floor >= 2;
+  const isTopDeck = floor >= 3;
+
   if (theme === "ship") {
     return (
       <>
         {/* Deep Ocean Background */}
-        <rect x={0} y={0} width={960} height={560} fill="#1f3b4d" />
+        <rect x={0} y={0} width={960} height={560} fill={isTopDeck ? "#163042" : "#1f3b4d"} />
         {/* Ocean Wave Ripples */}
         <g stroke="rgba(186, 230, 253, 0.14)" strokeWidth={2} fill="none">
           <path d="M 30 50 Q 90 35 150 50 T 270 50 T 390 50 T 510 50 T 630 50 T 750 50 T 900 50" />
@@ -528,19 +533,44 @@ function ThemeBackdrop({
           <path d="M 810 95 Q 855 82 905 95" />
           <path d="M 825 465 Q 870 452 920 465" />
         </g>
-        {/* Cruise Ship Outer Hull Silhouette */}
+        {/* Cruise Ship Hull — narrower superstructure on upper decks */}
         <path
-          d="M 50,155 Q 15,280 50,405 L 105,445 L 595,470 L 760,445 L 920,280 L 760,115 L 595,90 L 105,110 Z"
-          fill="#8f5046"
+          d={
+            isUpperFloor
+              ? "M 70,165 Q 40,280 70,395 L 135,435 L 590,455 L 745,430 L 890,280 L 745,130 L 590,105 L 135,125 Z"
+              : "M 50,155 Q 15,280 50,405 L 105,445 L 595,470 L 760,445 L 920,280 L 760,115 L 595,90 L 105,110 Z"
+          }
+          fill={isTopDeck ? "#9c6b4e" : isUpperFloor ? "#834c43" : "#8f5046"}
           stroke="#161310"
           strokeWidth={7}
         />
-        {/* Wooden Deck Plank Pattern */}
         <path
-          d="M 50,155 Q 15,280 50,405 L 105,445 L 595,470 L 760,445 L 920,280 L 760,115 L 595,90 L 105,110 Z"
+          d={
+            isUpperFloor
+              ? "M 70,165 Q 40,280 70,395 L 135,435 L 590,455 L 745,430 L 890,280 L 745,130 L 590,105 L 135,125 Z"
+              : "M 50,155 Q 15,280 50,405 L 105,445 L 595,470 L 760,445 L 920,280 L 760,115 L 595,90 L 105,110 Z"
+          }
           fill="url(#woodPlanks)"
         />
-        {/* Central Ship Corridor Label */}
+        {/* Outer Deck Promenade Railings & Side Lifeboats */}
+        <path
+          d={
+            isUpperFloor
+              ? "M 78,172 Q 52,280 78,388 L 140,425 L 585,445 L 735,422 L 875,280 L 735,138 L 585,115 L 140,135 Z"
+              : "M 58,162 Q 26,280 58,398 L 112,436 L 590,460 L 750,436 L 905,280 L 750,124 L 590,100 L 112,118 Z"
+          }
+          fill="none"
+          stroke="rgba(254, 243, 199, 0.45)"
+          strokeWidth={2}
+          strokeDasharray="6 5"
+        />
+        {/* Side Lifeboats */}
+        <g fill="#d97706" fillOpacity={0.65} stroke="#181512" strokeWidth={2}>
+          <ellipse cx={300} cy={82} rx={26} ry={8} />
+          <ellipse cx={510} cy={78} rx={26} ry={8} />
+          <ellipse cx={300} cy={478} rx={26} ry={8} />
+          <ellipse cx={510} cy={482} rx={26} ry={8} />
+        </g>
         <text
           x={440}
           y={285}
@@ -560,20 +590,16 @@ function ThemeBackdrop({
   if (theme === "train") {
     return (
       <>
-        {/* Gravel / Railway Ground */}
         <rect x={0} y={0} width={960} height={560} fill="#443c33" />
         <rect x={0} y={0} width={960} height={560} fill="url(#woodPlanks)" />
-        {/* Railway Tracks & Sleepers for Upper & Lower Rows */}
         {[178, 402].map((trackY) => (
           <g key={trackY}>
             <line x1={0} y1={trackY - 58} x2={960} y2={trackY - 58} stroke="#26211c" strokeWidth={6} />
             <line x1={0} y1={trackY + 58} x2={960} y2={trackY + 58} stroke="#26211c" strokeWidth={6} />
-            {/* Steel Couplers between carriages */}
             <rect x={286} y={trackY - 18} width={38} height={36} fill="#8c4b43" stroke="#181512" strokeWidth={3} />
             <rect x={636} y={trackY - 18} width={38} height={36} fill="#8c4b43" stroke="#181512" strokeWidth={3} />
           </g>
         ))}
-        {/* Vertical Boarding Platform Bridge */}
         <rect x={445} y={258} width={70} height={64} fill="#8c4b43" stroke="#181512" strokeWidth={4} />
         <text
           x={480}
@@ -593,11 +619,33 @@ function ThemeBackdrop({
   if (theme === "facility") {
     return (
       <>
-        {/* Clean Architectural Slate Floor */}
-        <rect x={0} y={0} width={960} height={560} fill="#252c36" />
+        <rect x={0} y={0} width={960} height={560} fill={isTopDeck ? "#1d2733" : "#252c36"} />
         <rect x={0} y={0} width={960} height={560} fill="url(#woodPlanks)" />
-        {/* Connected Tactical Corridor Network */}
-        <g fill="#47596e" stroke="#14181f" strokeWidth={5}>
+        {/* Exterior Balconies / Fire-Escape Walkways on Upper Floors */}
+        {isUpperFloor ? (
+          <g>
+            {/* Left & Right Observation Balconies */}
+            <rect x={20} y={135} width={34} height={290} rx={4} fill="#334155" stroke="#94a3b8" strokeWidth={2.5} strokeDasharray="6 4" />
+            <rect x={910} y={135} width={34} height={290} rx={4} fill="#334155" stroke="#94a3b8" strokeWidth={2.5} strokeDasharray="6 4" />
+            {/* Front Glass Terrace Balcony */}
+            <rect x={355} y={515} width={250} height={28} rx={4} fill="#334155" stroke="#cbd5e1" strokeWidth={2} />
+            {[380, 420, 460, 500, 540, 580].map((bx) => (
+              <line key={bx} x1={bx} y1={515} x2={bx} y2={543} stroke="rgba(203,213,225,0.4)" strokeWidth={1.5} />
+            ))}
+          </g>
+        ) : (
+          /* Ground Floor Entrance Canopy & Sidewalk Shrubs */
+          <g>
+            <rect x={390} y={515} width={180} height={32} rx={4} fill="#3b4859" stroke="#14181f" strokeWidth={3} />
+            <circle cx={360} cy={530} r={14} fill="#3f6212" fillOpacity={0.7} stroke="#14181f" strokeWidth={2} />
+            <circle cx={600} cy={530} r={14} fill="#3f6212" fillOpacity={0.7} stroke="#14181f" strokeWidth={2} />
+          </g>
+        )}
+        <g
+          fill={isUpperFloor ? "#3f5368" : "#47596e"}
+          stroke="#14181f"
+          strokeWidth={5}
+        >
           <rect x={265} y={115} width={430} height={54} />
           <rect x={265} y={390} width={430} height={54} />
           <rect x={145} y={225} width={54} height={110} />
@@ -620,10 +668,22 @@ function ThemeBackdrop({
     );
   }
 
-  // Manor & Venue — Rich Parchment Estate with Terracotta Winding Hallway Loop!
+  // Manor & Venue — distinct silhouette per floor + Exterior Balconies, Railings & Garden!
+  const buildingPath = isTopDeck
+    ? "M 88,68 L 872,68 L 900,130 L 900,455 L 840,498 L 120,498 L 60,455 L 60,130 Z"
+    : isUpperFloor
+    ? "M 55,58 L 315,58 L 370,38 L 590,38 L 645,58 L 905,58 L 905,492 L 620,492 L 580,518 L 380,518 L 340,492 L 55,492 Z"
+    : "M 48,48 L 270,48 L 335,68 L 415,28 L 545,28 L 625,68 L 690,48 L 900,48 L 922,102 L 922,478 L 868,516 L 568,516 L 545,534 L 415,534 L 392,516 L 48,516 Z";
+
   return (
     <>
-      <rect x={0} y={0} width={960} height={560} fill="#9c8e74" />
+      <rect
+        x={0}
+        y={0}
+        width={960}
+        height={560}
+        fill={isTopDeck ? "#6e7b82" : isUpperFloor ? "#8c7f68" : "#9c8e74"}
+      />
       <rect x={0} y={0} width={960} height={560} fill="url(#woodPlanks)" />
       <rect
         x={14}
@@ -636,20 +696,87 @@ function ThemeBackdrop({
         strokeWidth={3}
         strokeOpacity={0.45}
       />
-      {/* Main Building Silhouette */}
+
+      {/* Exterior Grounds / Balconies & Railings around the building */}
+      {isTopDeck ? (
+        /* Floor 3: Wrap-around Rooftop Wooden Terrace & Railings */
+        <g>
+          <rect
+            x={32}
+            y={38}
+            width={896}
+            height={484}
+            rx={14}
+            fill="#8f785c"
+            stroke="#261f18"
+            strokeWidth={4}
+          />
+          <rect
+            x={40}
+            y={46}
+            width={880}
+            height={468}
+            rx={10}
+            fill="none"
+            stroke="#f5e9dc"
+            strokeWidth={2}
+            strokeDasharray="8 6"
+            strokeOpacity={0.65}
+          />
+          {/* Corner Potted Planters */}
+          {[
+            [52, 58],
+            [908, 58],
+            [52, 502],
+            [908, 502],
+          ].map(([px, py], i) => (
+            <circle key={i} cx={px} cy={py} r={10} fill="#4d7c0f" stroke="#181512" strokeWidth={2} />
+          ))}
+        </g>
+      ) : isUpperFloor ? (
+        /* Floor 2: Protruding Wooden Side & Front Balconies with Iron Railings */
+        <g>
+          {/* Left Balcony */}
+          <rect x={22} y={145} width={35} height={265} rx={4} fill="#8a6d4b" stroke="#1c1712" strokeWidth={3} />
+          <line x1={27} y1={150} x2={27} y2={405} stroke="#f5e9dc" strokeWidth={2} strokeDasharray="5 5" />
+          {/* Right Balcony */}
+          <rect x={903} y={145} width={35} height={265} rx={4} fill="#8a6d4b" stroke="#1c1712" strokeWidth={3} />
+          <line x1={933} y1={150} x2={933} y2={405} stroke="#f5e9dc" strokeWidth={2} strokeDasharray="5 5" />
+          {/* Grand Front Balcony (Bottom Center) */}
+          <rect x={365} y={505} width={230} height={34} rx={5} fill="#8a6d4b" stroke="#1c1712" strokeWidth={3} />
+          <line x1={372} y1={533} x2={588} y2={533} stroke="#f5e9dc" strokeWidth={2} strokeDasharray="6 5" />
+          {/* Balcony Bistro Table & Potted Plants */}
+          <circle cx={386} cy={520} r={7} fill="#4d7c0f" stroke="#181512" strokeWidth={1.8} />
+          <circle cx={574} cy={520} r={7} fill="#4d7c0f" stroke="#181512" strokeWidth={1.8} />
+          <circle cx={480} cy={522} r={8} fill="#d6c2a3" stroke="#181512" strokeWidth={1.8} />
+        </g>
+      ) : (
+        /* Floor 1: Ground-Floor Stone Porch Steps, Outdoor Trees & Side Pond */
+        <g>
+          {/* Front Stone Entrance Porch & Steps */}
+          <rect x={410} y={520} width={140} height={28} rx={3} fill="#78716c" stroke="#1c1917" strokeWidth={2.5} />
+          <line x1={414} y1={530} x2={546} y2={530} stroke="#292524" strokeWidth={1.5} />
+          <line x1={414} y1={539} x2={546} y2={539} stroke="#292524" strokeWidth={1.5} />
+          {/* Left Garden Trees / Bushes */}
+          <circle cx={28} cy={120} r={14} fill="#4d6b3c" stroke="#1c1917" strokeWidth={2} />
+          <circle cx={26} cy={275} r={16} fill="#3f5e32" stroke="#1c1917" strokeWidth={2} />
+          <circle cx={28} cy={435} r={14} fill="#4d6b3c" stroke="#1c1917" strokeWidth={2} />
+          {/* Right Garden Pond / Side Terrace */}
+          <rect x={922} y={195} width={26} height={170} rx={12} fill="#4b727a" stroke="#1c1917" strokeWidth={2} />
+          <path d="M 931 235 Q 938 250 931 265 M 935 295 Q 941 310 935 325" stroke="rgba(224,242,254,0.45)" strokeWidth={1.5} fill="none" />
+        </g>
+      )}
+
       <path
-        d="M 48,48 L 270,48 L 335,68 L 415,28 L 545,28 L 625,68 L 690,48 L 900,48 L 922,102 L 922,478 L 868,516 L 568,516 L 545,534 L 415,534 L 392,516 L 48,516 Z"
-        fill="#8c4b43"
+        d={buildingPath}
+        fill={isTopDeck ? "#745c50" : isUpperFloor ? "#7d453f" : "#8c4b43"}
         stroke="#161310"
         strokeWidth={6}
       />
-      <path
-        d="M 48,48 L 270,48 L 335,68 L 415,28 L 545,28 L 625,68 L 690,48 L 900,48 L 922,102 L 922,478 L 868,516 L 568,516 L 545,534 L 415,534 L 392,516 L 48,516 Z"
-        fill="url(#woodPlanks)"
-      />
+      <path d={buildingPath} fill="url(#woodPlanks)" />
       <text
         x={480}
-        y={316}
+        y={288}
         textAnchor="middle"
         fill="#f8ebe0"
         fontSize={16}
@@ -777,25 +904,90 @@ export function LocationMap({ map, players, location }: LocationMapProps) {
     return floors.find((f) => f.floor === activeFloor)?.rooms ?? map.rooms;
   }, [floors, activeFloor, map.rooms]);
 
-  const roomSlots = useMemo<PolyRoomSlot[]>(() => {
+  // Assign each floor a distinct room layout while aligning cross-floor staircase rooms vertically!
+  const allFloorSlotAssignments = useMemo(() => {
     const template = THEME_SLOTS[theme];
-    const sliced = activeFloorRooms.slice(0, 6);
-    // Distribute rooms across top & bottom so 3-4 room floors never leave bottom half empty
-    const indexMapByCount: Record<number, number[]> = {
-      1: [1],
-      2: [0, 2],
-      3: [0, 2, 4],
-      4: [0, 2, 3, 5],
-      5: [0, 1, 2, 3, 5],
-      6: [0, 1, 2, 3, 4, 5],
+    const assignedSlotIdx: Record<string, number> = {};
+
+    // Distinct default slot patterns per floor so Floor 1, Floor 2, Floor 3 feel architecturally different
+    const floorPatterns: Record<number, Record<number, number[]>> = {
+      1: {
+        1: [1],
+        2: [0, 2],
+        3: [0, 2, 4],
+        4: [0, 2, 3, 5],
+        5: [0, 1, 2, 3, 5],
+        6: [0, 1, 2, 3, 4, 5],
+      },
+      2: {
+        1: [4],
+        2: [3, 5],
+        3: [1, 3, 5],
+        4: [1, 2, 3, 4],
+        5: [0, 1, 3, 4, 5],
+        6: [3, 4, 5, 0, 1, 2],
+      },
+      3: {
+        1: [1],
+        2: [1, 4],
+        3: [0, 1, 5],
+        4: [0, 1, 4, 5],
+        5: [0, 1, 2, 4, 5],
+        6: [1, 2, 0, 4, 5, 3],
+      },
     };
-    const indices = indexMapByCount[sliced.length] ?? [0, 1, 2, 3, 4, 5];
-    return sliced.map((r, idx) => ({
-      ...r,
-      floor: r.floor ?? 1,
-      ...template[indices[idx] ?? idx],
-    }));
-  }, [activeFloorRooms, theme]);
+
+    for (const fl of floors) {
+      const sliced = fl.rooms.slice(0, 6);
+      const patternSet = floorPatterns[fl.floor] ?? floorPatterns[((fl.floor - 1) % 3) + 1];
+      const baseIndices = [...(patternSet[sliced.length] ?? [0, 1, 2, 3, 4, 5])];
+      const usedSlots = new Set<number>();
+
+      // First pass: if a room connects via stairs to an already-placed room on a lower floor,
+      // prefer a slot in the same horizontal column (Left: 0/3, Center: 1/4, Right: 2/5) so stairs align!
+      for (const r of sliced) {
+        const linkedLower = map.connections.find((c) => {
+          const otherId = c.from === r.id ? c.to : c.to === r.id ? c.from : null;
+          return otherId !== null && assignedSlotIdx[otherId] !== undefined;
+        });
+        if (!linkedLower) continue;
+        const otherId = linkedLower.from === r.id ? linkedLower.to : linkedLower.from;
+        const otherCol = assignedSlotIdx[otherId] % 3;
+        const preferredSlot = baseIndices.find(
+          (idx) => !usedSlots.has(idx) && idx % 3 === otherCol
+        );
+        if (preferredSlot !== undefined) {
+          assignedSlotIdx[r.id] = preferredSlot;
+          usedSlots.add(preferredSlot);
+        }
+      }
+
+      // Second pass: place remaining rooms on this floor using the floor's distinct pattern
+      for (const r of sliced) {
+        if (assignedSlotIdx[r.id] !== undefined) continue;
+        const nextSlot =
+          baseIndices.find((idx) => !usedSlots.has(idx)) ??
+          [0, 1, 2, 3, 4, 5].find((idx) => !usedSlots.has(idx)) ??
+          0;
+        assignedSlotIdx[r.id] = nextSlot;
+        usedSlots.add(nextSlot);
+      }
+    }
+
+    return { template, assignedSlotIdx };
+  }, [floors, map.connections, theme]);
+
+  const roomSlots = useMemo<PolyRoomSlot[]>(() => {
+    const { template, assignedSlotIdx } = allFloorSlotAssignments;
+    return activeFloorRooms.slice(0, 6).map((r, idx) => {
+      const slotIdx = assignedSlotIdx[r.id] ?? idx;
+      return {
+        ...r,
+        floor: r.floor ?? 1,
+        ...template[slotIdx],
+      };
+    });
+  }, [activeFloorRooms, allFloorSlotAssignments]);
 
   const roomById = useMemo(() => {
     const m: Record<string, PolyRoomSlot> = {};
@@ -1063,7 +1255,7 @@ export function LocationMap({ map, players, location }: LocationMapProps) {
               </pattern>
             </defs>
 
-            <ThemeBackdrop theme={theme} hallwayLabel={hallwayLabel} />
+            <ThemeBackdrop theme={theme} floor={activeFloor} hallwayLabel={hallwayLabel} />
 
             {/* Asymmetric Architectural Rooms */}
             {roomSlots.map((slot) => {

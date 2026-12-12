@@ -1,6 +1,7 @@
 "use client";
 
-import { Scale, Skull, Vote } from "lucide-react";
+import { useState } from "react";
+import { Loader2, Scale, Skull, Vote } from "lucide-react";
 import { TimerDisplay } from "@/components/TimerDisplay";
 import { useLanguage } from "@/lib/i18n";
 import type { PlayerPrivateView, PublicRoomView } from "@/lib/types";
@@ -8,11 +9,12 @@ import type { PlayerPrivateView, PublicRoomView } from "@/lib/types";
 interface VotingSectionProps {
   room: PublicRoomView;
   me: PlayerPrivateView | null;
-  onVote: (targetPlayerId: string) => void;
+  onVote: (targetPlayerId: string) => Promise<void> | void;
 }
 
 export function VotingSection({ room, me, onVote }: VotingSectionProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const [submittingId, setSubmittingId] = useState<string | null>(null);
   const votingState = room.voting_state;
   const killedId = room.midgame_kill?.player_id;
   const eliminatedSet = new Set(votingState?.eliminated_ids ?? []);
@@ -20,9 +22,29 @@ export function VotingSection({ room, me, onVote }: VotingSectionProps) {
     ? new Set(votingState.candidates ?? [])
     : null;
 
+  const voteDelayHint =
+    lang === "en"
+      ? "Tap a suspect to cast your secret vote — please wait 1–2 seconds after clicking for the confirmation to appear."
+      : lang === "zh"
+      ? "点击嫌疑人进行秘密投票，点击后请稍候 1–2 秒等待状态更新。"
+      : "แตะเลือกผู้ต้องสงสัยเพื่อโหวตลับ (กดแล้วรอประมาณ 1–2 วินาที ระบบจะอัปเดตสถานะโหวตให้ครับ)";
+
+  const savingVoteLabel =
+    lang === "en" ? "Submitting vote..." : lang === "zh" ? "正在提交投票..." : "กำลังบันทึกโหวต...";
+
+  async function handleClick(targetId: string) {
+    if (submittingId) return;
+    setSubmittingId(targetId);
+    try {
+      await onVote(targetId);
+    } finally {
+      setSubmittingId(null);
+    }
+  }
+
   return (
     <section className="rounded-3xl border border-emerald-500/30 bg-emerald-950/15 p-6 backdrop-blur-xl">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-emerald-300">
           <Vote className="h-5 w-5" />
           <h2 className="text-lg font-bold">{t.voteTitle}</h2>
@@ -36,6 +58,8 @@ export function VotingSection({ room, me, onVote }: VotingSectionProps) {
           <TimerDisplay gameEndsAt={votingState.tiebreaker_ends_at} />
         )}
       </div>
+
+      <p className="mb-4 text-xs text-zinc-400">{voteDelayHint}</p>
 
       {votingState?.is_tiebreaker && (
         <div className="mb-4 flex items-center gap-2 rounded-2xl border border-amber-400/40 bg-amber-500/15 px-4 py-3 text-xs font-semibold text-amber-200">
@@ -54,19 +78,25 @@ export function VotingSection({ room, me, onVote }: VotingSectionProps) {
         {room.players.map((p) => {
           const isSelf = me?.id === p.id;
           const isSelected = me?.voted_for_id === p.id;
+          const isSubmitting = submittingId === p.id;
           const isEliminated = eliminatedSet.has(p.id);
           const isKilled = p.id === killedId;
           const isNotTieCandidate = Boolean(tieCandidates && !tieCandidates.has(p.id));
           const disabled =
-            !me || isSelf || isEliminated || isKilled || isNotTieCandidate;
+            !me ||
+            isSelf ||
+            isEliminated ||
+            isKilled ||
+            isNotTieCandidate ||
+            Boolean(submittingId);
 
           return (
             <button
               key={p.id}
               disabled={disabled}
-              onClick={() => onVote(p.id)}
+              onClick={() => handleClick(p.id)}
               className={`rounded-2xl border p-4 text-left transition ${
-                isSelected
+                isSelected || isSubmitting
                   ? "border-emerald-400 bg-emerald-500/20"
                   : isEliminated || isKilled
                   ? "border-rose-500/20 bg-rose-950/20 opacity-50"
@@ -92,10 +122,17 @@ export function VotingSection({ room, me, onVote }: VotingSectionProps) {
               <div className="mt-1 text-xs text-zinc-400">
                 {p.role} • {p.item}
               </div>
-              {isSelected && (
-                <div className="mt-2 text-xs font-semibold text-emerald-300">
-                  {t.youChoseThis}
+              {isSubmitting ? (
+                <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  <span>{savingVoteLabel}</span>
                 </div>
+              ) : (
+                isSelected && (
+                  <div className="mt-2 text-xs font-semibold text-emerald-300">
+                    {t.youChoseThis}
+                  </div>
+                )
               )}
             </button>
           );

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { AlertTriangle, Skull, Sparkles } from "lucide-react";
+import { AlertTriangle, BellRing, Skull, Sparkles, X } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { TimerDisplay } from "@/components/TimerDisplay";
 import { FloatingChat } from "@/components/room/FloatingChat";
@@ -46,6 +46,15 @@ export default function RoomPage() {
   const autoTriggerBusyRef = useRef(false);
   const [lastWordsDraft, setLastWordsDraft] = useState("");
   const [sendingLastWords, setSendingLastWords] = useState(false);
+  const [phasePopup, setPhasePopup] = useState<{
+    title: string;
+    desc: string;
+    tone: "rose" | "indigo" | "amber" | "emerald";
+    actionTab?: "timeline" | "secret";
+  } | null>(null);
+  const prevStatusRef = useRef<GameStatus | null>(null);
+  const prevKillIdRef = useRef<string | null>(null);
+  const prevVoteKeyRef = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [roomUrl, setRoomUrl] = useState("");
 
@@ -100,6 +109,123 @@ export default function RoomPage() {
     const id = setInterval(fetchState, 2000);
     return () => clearInterval(id);
   }, [fetchState]);
+
+  // Trigger dramatic status pop-up whenever game phase, mid-game kill, or vote round changes
+  useEffect(() => {
+    if (!room) return;
+
+    const prevStatus = prevStatusRef.current;
+    const prevKillId = prevKillIdRef.current;
+    const voteKey = room.voting_state
+      ? `${room.voting_state.round}:${room.voting_state.is_tiebreaker}`
+      : "";
+    const prevVoteKey = prevVoteKeyRef.current;
+
+    prevStatusRef.current = room.status;
+    prevKillIdRef.current = room.midgame_kill?.player_id ?? null;
+    prevVoteKeyRef.current = voteKey;
+
+    // Skip on initial page load
+    if (prevStatus === null) return;
+
+    if (room.midgame_kill && room.midgame_kill.player_id !== prevKillId) {
+      setPhasePopup({
+        title: t.midgameKillTitle,
+        desc: `${room.midgame_kill.player_name} ${t.midgameKillSub}`,
+        tone: "rose",
+        actionTab: "timeline",
+      });
+      return;
+    }
+
+    if (room.status === "VOTING" && voteKey && prevVoteKey && voteKey !== prevVoteKey) {
+      if (room.voting_state?.is_tiebreaker) {
+        setPhasePopup({
+          title: t.tiebreakerBanner,
+          desc: room.voting_state.last_round_message || "",
+          tone: "amber",
+        });
+        return;
+      }
+      if (room.voting_state?.round === 2) {
+        setPhasePopup({
+          title: `${t.voteRoundLabel} 2 / 2`,
+          desc: room.voting_state.last_round_message || "",
+          tone: "emerald",
+        });
+        return;
+      }
+    }
+
+    if (room.status !== prevStatus && room.status !== "GENERATING" && room.status !== "LOBBY") {
+      if (room.status === "PRIVATE_CLUES") {
+        setPhasePopup({
+          title: t.statuses.PRIVATE_CLUES,
+          desc:
+            lang === "en"
+              ? "Check 'Role & Secret Clue' tab for your mid-game testimony!"
+              : lang === "zh"
+              ? "请前往“身份与秘密线索”查看你的中期补充证词！"
+              : "เปิดดูคำให้การภายหลัง (กลางเกม) ได้ที่แท็บ 'บทบาท & คำใบ้ลับ'",
+          tone: "indigo",
+          actionTab: "secret",
+        });
+      } else if (room.status === "FINAL_CLUE") {
+        setPhasePopup({
+          title: t.statuses.FINAL_CLUE,
+          desc:
+            lang === "en"
+              ? "Final global clues have been unlocked in 'Case & Timeline'."
+              : lang === "zh"
+              ? "最终公共线索已在“案情与时间线”解锁！"
+              : "เปิดคำใบ้รวมช่วงท้ายแล้ว ดูได้ที่แท็บ 'คดี & ไทม์ไลน์'",
+          tone: "amber",
+          actionTab: "timeline",
+        });
+      } else if (room.status === "VOTING") {
+        setPhasePopup({
+          title: t.statuses.VOTING,
+          desc:
+            lang === "en"
+              ? "Cast your secret vote now!"
+              : lang === "zh"
+              ? "请立刻投出你怀疑的凶手！"
+              : "ถึงเวลาโหวตลับ! เลื่อนลงไปเลือกผู้ต้องสงสัยได้เลย",
+          tone: "emerald",
+        });
+      } else if (room.status === "REVEAL") {
+        setPhasePopup({
+          title: t.statuses.REVEAL,
+          desc:
+            lang === "en"
+              ? "The truth has been revealed!"
+              : lang === "zh"
+              ? "真相已揭晓！"
+              : "ปิดโหวตแล้ว! เลื่อนลงไปดูเฉลยฆาตกรตัวจริงได้เลย",
+          tone: "rose",
+        });
+      } else if (room.status === "BRIEFING") {
+        setPhasePopup({
+          title: t.statuses.BRIEFING,
+          desc:
+            lang === "en"
+              ? "The case has begun. Read the timeline and check your secret dossier."
+              : lang === "zh"
+              ? "案件开始！请阅读时间线并查看你的机密档案。"
+              : "เริ่มคดีแล้ว! อ่านไทม์ไลน์และเปิดซองลับเพื่อสวมบทบาทได้เลย",
+          tone: "rose",
+          actionTab: "timeline",
+        });
+      }
+    }
+  }, [room, lang, t]);
+
+  // Auto-dismiss phase popup after 6 seconds
+  useEffect(() => {
+    if (!phasePopup) return;
+    const timer = setTimeout(() => setPhasePopup(null), 6000);
+    return () => clearTimeout(timer);
+  }, [phasePopup]);
 
   const isPlaying = Boolean(
     room && room.status !== "LOBBY" && room.status !== "REVEAL" && (me || hostToken)
@@ -666,6 +792,77 @@ export default function RoomPage() {
         isSilenced={isKilledMidgame}
         onSend={handleSendChat}
       />
+
+      {/* Phase Change Announcement Pop-up */}
+      {phasePopup && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 px-4 backdrop-blur-sm"
+          onClick={() => setPhasePopup(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`w-full max-w-sm rounded-3xl border bg-[#12121a] p-6 shadow-2xl ${
+              phasePopup.tone === "rose"
+                ? "border-rose-500/50"
+                : phasePopup.tone === "indigo"
+                ? "border-indigo-400/50"
+                : phasePopup.tone === "amber"
+                ? "border-amber-400/50"
+                : "border-emerald-400/50"
+            }`}
+          >
+            <div className="mb-3 flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl ${
+                    phasePopup.tone === "rose"
+                      ? "bg-rose-500/20 text-rose-400"
+                      : phasePopup.tone === "indigo"
+                      ? "bg-indigo-500/20 text-indigo-300"
+                      : phasePopup.tone === "amber"
+                      ? "bg-amber-500/20 text-amber-300"
+                      : "bg-emerald-500/20 text-emerald-300"
+                  }`}
+                >
+                  <BellRing className="h-5 w-5 animate-bounce" />
+                </span>
+                <h3 className="text-base font-bold text-white">{phasePopup.title}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPhasePopup(null)}
+                className="rounded-lg p-1 text-zinc-400 hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {phasePopup.desc && (
+              <p className="text-xs leading-relaxed text-zinc-300">{phasePopup.desc}</p>
+            )}
+            <div className="mt-5 flex gap-2">
+              {phasePopup.actionTab && me && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(phasePopup.actionTab!);
+                    setPhasePopup(null);
+                  }}
+                  className="flex-1 rounded-xl bg-rose-600 py-2.5 text-xs font-semibold text-white transition hover:bg-rose-500"
+                >
+                  {lang === "en" ? "Open Now" : lang === "zh" ? "立即查看" : "เปิดดูเลย"}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setPhasePopup(null)}
+                className="flex-1 rounded-xl border border-white/15 bg-white/5 py-2.5 text-xs font-semibold text-zinc-200 transition hover:bg-white/10"
+              >
+                {lang === "en" ? "OK" : lang === "zh" ? "知道了" : "รับทราบ"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
