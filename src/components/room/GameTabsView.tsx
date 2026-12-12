@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BookOpen,
   Eye,
@@ -9,7 +9,9 @@ import {
   KeyRound,
   ShieldAlert,
   Skull,
+  Square,
   Users,
+  Volume2,
 } from "lucide-react";
 import { LocationMap } from "@/components/room/LocationMap";
 import { useLanguage } from "@/lib/i18n";
@@ -36,7 +38,7 @@ export function GameTabsView({
   notesSaved,
   onSaveNotes,
 }: GameTabsViewProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [revealRole, setRevealRole] = useState(false);
   const [openCards, setOpenCards] = useState({
     secretPersonality: false,
@@ -44,6 +46,85 @@ export function GameTabsView({
     lateTestimony: false,
     optionalSecret: false,
   });
+
+  // Timeline Voice Narrator Bot (Web Speech API)
+  const [isReading, setIsReading] = useState(false);
+  const [readingIdx, setReadingIdx] = useState<number | null>(null);
+  const [readSpeed, setReadSpeed] = useState<number>(1);
+  const cancelReadRef = useRef(false);
+
+  const stopReading = useCallback(() => {
+    cancelReadRef.current = true;
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setIsReading(false);
+    setReadingIdx(null);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
+  const speakFromIndex = useCallback(
+    (startIndex: number, includeVictimIntro = false) => {
+      if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      cancelReadRef.current = false;
+      setIsReading(true);
+
+      const speechLang = lang === "en" ? "en-US" : lang === "zh" ? "zh-CN" : "th-TH";
+      const voices = window.speechSynthesis.getVoices();
+      const matchedVoice =
+        voices.find((v) => v.lang.toLowerCase().startsWith(lang)) ?? null;
+
+      const queue: Array<{ idx: number; text: string }> = [];
+      if (includeVictimIntro && room.victim) {
+        queue.push({
+          idx: -1,
+          text: `${t.victimLabel} ${room.victim.name}. ${room.victim.description}. ${t.deathTimeLabel} ${room.victim.time_of_death}. ${t.discoveryTimeLabel} ${room.victim.discovery_time}. ${t.bodyConditionLabel} ${room.victim.body_condition}`,
+        });
+      }
+      for (let i = startIndex; i < room.timeline.length; i++) {
+        const item = room.timeline[i];
+        queue.push({
+          idx: i,
+          text: `${item.day_label} ${item.time}. ${item.event}`,
+        });
+      }
+
+      const playNext = (pos: number) => {
+        if (cancelReadRef.current || pos >= queue.length) {
+          setIsReading(false);
+          setReadingIdx(null);
+          return;
+        }
+        const entry = queue[pos];
+        setReadingIdx(entry.idx);
+        const utter = new SpeechSynthesisUtterance(entry.text);
+        utter.lang = speechLang;
+        if (matchedVoice) utter.voice = matchedVoice;
+        utter.rate = readSpeed;
+        utter.onend = () => playNext(pos + 1);
+        utter.onerror = () => {
+          setIsReading(false);
+          setReadingIdx(null);
+        };
+        window.speechSynthesis.speak(utter);
+      };
+
+      playNext(0);
+    },
+    [lang, readSpeed, room.timeline, room.victim, t]
+  );
+
+  const readBtnLabel =
+    lang === "en" ? "Read Timeline" : lang === "zh" ? "语音播报时间线" : "บอทอ่านไทม์ไลน์";
+  const stopBtnLabel = lang === "en" ? "Stop" : lang === "zh" ? "停止播报" : "หยุดอ่าน";
 
   function toggleCard(key: keyof typeof openCards) {
     setOpenCards((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -475,20 +556,78 @@ export function GameTabsView({
 
           {room.timeline.length > 0 && (
             <section className="rounded-3xl border border-white/10 bg-zinc-900/60 p-6 backdrop-blur-xl">
-              <h2 className="mb-5 text-lg font-bold text-white">{t.timelineTitle}</h2>
-              <div className="relative space-y-4 border-l border-white/10 pl-5">
-                {room.timeline.map((item, idx) => (
-                  <div key={idx} className="relative">
-                    <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-[#09090d] bg-rose-500" />
-                    <div className="flex flex-wrap items-baseline gap-2">
-                      <span className="font-mono text-xs font-bold text-rose-400">
-                        {item.time}
-                      </span>
-                      <span className="text-[11px] text-zinc-500">{item.day_label}</span>
-                    </div>
-                    <p className="mt-0.5 text-sm leading-relaxed text-zinc-200">{item.event}</p>
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-lg font-bold text-white">{t.timelineTitle}</h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex rounded-xl border border-white/10 bg-black/40 p-0.5 text-[11px]">
+                    {[1, 1.25, 1.5].map((spd) => (
+                      <button
+                        key={spd}
+                        type="button"
+                        onClick={() => setReadSpeed(spd)}
+                        className={`rounded-lg px-2 py-1 font-mono font-semibold transition ${
+                          readSpeed === spd
+                            ? "bg-white/15 text-white"
+                            : "text-zinc-400 hover:text-zinc-200"
+                        }`}
+                      >
+                        {spd}x
+                      </button>
+                    ))}
                   </div>
-                ))}
+                  {isReading ? (
+                    <button
+                      type="button"
+                      onClick={stopReading}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-rose-500"
+                    >
+                      <Square className="h-3 w-3 fill-current" />
+                      <span>{stopBtnLabel}</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => speakFromIndex(0, true)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-400/40 bg-indigo-600/20 px-3.5 py-1.5 text-xs font-semibold text-indigo-200 transition hover:bg-indigo-600/35"
+                    >
+                      <Volume2 className="h-3.5 w-3.5" />
+                      <span>{readBtnLabel}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="relative space-y-4 border-l border-white/10 pl-5">
+                {room.timeline.map((item, idx) => {
+                  const isActive = isReading && readingIdx === idx;
+                  return (
+                    <div
+                      key={idx}
+                      onClick={() => speakFromIndex(idx, false)}
+                      className={`relative cursor-pointer rounded-xl px-2.5 py-1.5 transition ${
+                        isActive
+                          ? "bg-indigo-500/20 ring-1 ring-indigo-400/50"
+                          : "hover:bg-white/[0.03]"
+                      }`}
+                    >
+                      <span
+                        className={`absolute -left-[25px] top-2.5 h-2.5 w-2.5 rounded-full border-2 border-[#09090d] ${
+                          isActive ? "scale-125 bg-indigo-400" : "bg-rose-500"
+                        }`}
+                      />
+                      <div className="flex flex-wrap items-baseline gap-2">
+                        <span className="font-mono text-xs font-bold text-rose-400">
+                          {item.time}
+                        </span>
+                        <span className="text-[11px] text-zinc-500">{item.day_label}</span>
+                        {isActive && (
+                          <Volume2 className="h-3 w-3 animate-pulse text-indigo-300" />
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-sm leading-relaxed text-zinc-200">{item.event}</p>
+                    </div>
+                  );
+                })}
               </div>
             </section>
           )}
