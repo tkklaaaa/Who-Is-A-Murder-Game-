@@ -4,6 +4,7 @@ import {
   BookOpenCheck,
   FileSearch,
   Lightbulb,
+  Map,
   MessageCircle,
   ShieldAlert,
   Trophy,
@@ -25,6 +26,8 @@ const GUIDE_CONTENT: Record<
     steps: Array<{ num: string; title: string; desc: string }>;
     testimonyTitle: string;
     testimonyCards: Array<{ label: string; when: string; desc: string; color: string }>;
+    mapGuideTitle: string;
+    mapGuideItems: string[];
     scoreTitle: string;
     scoreInnocent: string;
     scoreMurderer: string;
@@ -116,6 +119,13 @@ const GUIDE_CONTENT: Record<
       },
     ],
     scoreTitle: "การนับคะแนนสะสม",
+    mapGuideTitle: "วิธีใช้แผนที่สถานที่เกิดเหตุ",
+    mapGuideItems: [
+      "ห้องสีแดงเข้ม (💀 จุดพบศพ): คือตำแหน่งที่พบศพผู้เสียชีวิต ใช้เทียบเส้นทางเดินจากห้องอื่นผ่านโถงทางเดิน",
+      "วงกลมสีเหลือง (!) มุมห้อง: กดแตะที่ตัวห้องเพื่อเปิดอ่านรายละเอียดเต็มของห้องนั้น (เช่น มุมอับสายตา, ประตูล็อก, ได้ยินเสียงจากโถง)",
+      "แถบสีแดงตรงช่องประตู: แสดงว่าทางเข้า-ออกห้องนั้นมีเงื่อนไขพิเศษ (เช่น ล็อกกุญแจ หรือคล้องโซ่)",
+      "ปักหมุดชื่อเพื่อนช่วยคิด: แตะชื่อเพื่อนด้านบนแผนที่ แล้วแตะห้องเพื่อวางหมุดไล่ไทม์ไลน์ (เห็นเฉพาะจอคุณคนเดียว กด × หรือ 'ล้างหมุด' ได้ตลอด)",
+    ],
     scoreInnocent: "จับฆาตกรได้ครบ: ฝ่ายผู้บริสุทธิ์ได้คนละ +1 แต้ม",
     scoreMurderer: "ฆาตกรรอด: ฆาตกรได้คนละ +2 แต้ม",
     tipsTitle: "ทริคเล่นให้เดือด",
@@ -209,6 +219,13 @@ const GUIDE_CONTENT: Record<
       },
     ],
     scoreTitle: "Scoring",
+    mapGuideTitle: "How to Use the Crime Scene Map",
+    mapGuideItems: [
+      "Crimson room (💀 Crime Scene): Shows where the body was found so you can trace walking paths via the central hallway.",
+      "Yellow (!) badge: Tap any room to read its full note (blind spots, locks, visibility).",
+      "Red doorway bar: Marks a locked or restricted entrance.",
+      "Suspect pins (private scratchpad): Tap a suspect's name above the map, then tap a room to pin where they claimed to be (visible only to you; tap × or 'Clear Pins' anytime).",
+    ],
     scoreInnocent: "All killers caught: Innocents earn +1 pt each",
     scoreMurderer: "Killer survives: Killer(s) earn +2 pts each",
     tipsTitle: "Pro Tips",
@@ -299,6 +316,13 @@ const GUIDE_CONTENT: Record<
       },
     ],
     scoreTitle: "积分规则",
+    mapGuideTitle: "案发现场地图用法",
+    mapGuideItems: [
+      "深红色房间（💀 发现尸体处）：标示死者遇害/被发现位置，方便通过走廊核对动线。",
+      "黄色（!）标记：点击房间可查看该区域的完整说明（如视野盲区、门锁条件）。",
+      "红色门框条：表示该房间出入口有上锁或限制通行条件。",
+      "嫌疑人标记（仅自己可见）：点击地图上方玩家名字再点房间即可标记位置，随时可点 × 或“清除标记”重置。",
+    ],
     scoreInnocent: "抓获全部凶手：平民每人 +1 分",
     scoreMurderer: "凶手逃脱：凶手每人 +2 分",
     tipsTitle: "游玩技巧",
@@ -417,6 +441,19 @@ export function HowToPlayModal({
                 </div>
               ))}
             </div>
+          </div>
+
+          {/* How to Use the Map */}
+          <div className="rounded-2xl border border-amber-400/25 bg-amber-950/20 p-4">
+            <div className="mb-2 flex items-center gap-2 text-sm font-bold text-amber-200">
+              <Map className="h-4 w-4 text-amber-300" />
+              <span>{content.mapGuideTitle}</span>
+            </div>
+            <ul className="space-y-1.5 text-zinc-200">
+              {content.mapGuideItems.map((item, i) => (
+                <li key={i}>• {item}</li>
+              ))}
+            </ul>
           </div>
 
           {/* Scoring */}
