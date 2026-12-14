@@ -51,7 +51,7 @@ export function GameTabsView({
   const [isReading, setIsReading] = useState(false);
   const [readingIdx, setReadingIdx] = useState<number | null>(null);
   const [readSpeed, setReadSpeed] = useState<number>(1);
-  const cancelReadRef = useRef(false);
+  const readSessionIdRef = useRef(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const readSpeedRef = useRef<number>(1);
 
@@ -62,9 +62,11 @@ export function GameTabsView({
     }
   }, [readSpeed]);
 
-  const stopReading = useCallback(() => {
-    cancelReadRef.current = true;
+  const killCurrentAudio = useCallback(() => {
+    readSessionIdRef.current += 1;
     if (audioRef.current) {
+      audioRef.current.onended = null;
+      audioRef.current.onerror = null;
       audioRef.current.pause();
       audioRef.current.src = "";
       audioRef.current = null;
@@ -72,38 +74,24 @@ export function GameTabsView({
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
+  }, []);
+
+  const stopReading = useCallback(() => {
+    killCurrentAudio();
     setIsReading(false);
     setReadingIdx(null);
-  }, []);
+  }, [killCurrentAudio]);
 
   useEffect(() => {
     return () => {
-      cancelReadRef.current = true;
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.src = "";
-        audioRef.current = null;
-      }
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
+      killCurrentAudio();
     };
-  }, []);
+  }, [killCurrentAudio]);
 
   const speakFromIndex = useCallback(
     (startIndex: number, includeVictimIntro = false) => {
-      // Stop any ongoing playback cleanly
-      cancelReadRef.current = true;
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.src = "";
-        audioRef.current = null;
-      }
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
-
-      cancelReadRef.current = false;
+      killCurrentAudio();
+      const mySessionId = readSessionIdRef.current;
       setIsReading(true);
 
       const cleanForSpeech = (raw: string) =>
@@ -146,7 +134,8 @@ export function GameTabsView({
       }
 
       const playNext = (pos: number) => {
-        if (cancelReadRef.current || pos >= queue.length) {
+        if (readSessionIdRef.current !== mySessionId) return;
+        if (pos >= queue.length) {
           setIsReading(false);
           setReadingIdx(null);
           return;
@@ -161,19 +150,21 @@ export function GameTabsView({
         audioRef.current = audio;
 
         audio.onended = () => {
-          if (!cancelReadRef.current) playNext(pos + 1);
+          if (readSessionIdRef.current !== mySessionId) return;
+          playNext(pos + 1);
         };
         audio.onerror = () => {
-          // Graceful fallback to browser speechSynthesis if TTS proxy fails
-          if (cancelReadRef.current) return;
+          if (readSessionIdRef.current !== mySessionId) return;
           if (typeof window !== "undefined" && "speechSynthesis" in window) {
             const utter = new SpeechSynthesisUtterance(entry.text);
             utter.lang = lang === "en" ? "en-US" : lang === "zh" ? "zh-CN" : "th-TH";
             utter.rate = readSpeedRef.current;
             utter.onend = () => {
-              if (!cancelReadRef.current) playNext(pos + 1);
+              if (readSessionIdRef.current !== mySessionId) return;
+              playNext(pos + 1);
             };
             utter.onerror = () => {
+              if (readSessionIdRef.current !== mySessionId) return;
               setIsReading(false);
               setReadingIdx(null);
             };
@@ -185,6 +176,7 @@ export function GameTabsView({
         };
 
         audio.play().catch(() => {
+          if (readSessionIdRef.current !== mySessionId) return;
           setIsReading(false);
           setReadingIdx(null);
         });
@@ -192,7 +184,7 @@ export function GameTabsView({
 
       playNext(0);
     },
-    [lang, room.timeline, room.victim, t]
+    [killCurrentAudio, lang, room.timeline, room.victim, t]
   );
 
   const readBtnLabel =
