@@ -47,14 +47,28 @@ export function GameTabsView({
     optionalSecret: false,
   });
 
-  // Timeline Voice Narrator Bot (Web Speech API)
+  // Timeline Voice Narrator Bot (Server Thai/EN/ZH TTS Audio + Web Speech fallback)
   const [isReading, setIsReading] = useState(false);
   const [readingIdx, setReadingIdx] = useState<number | null>(null);
   const [readSpeed, setReadSpeed] = useState<number>(1);
   const cancelReadRef = useRef(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const readSpeedRef = useRef<number>(1);
+
+  useEffect(() => {
+    readSpeedRef.current = readSpeed;
+    if (audioRef.current) {
+      audioRef.current.playbackRate = readSpeed;
+    }
+  }, [readSpeed]);
 
   const stopReading = useCallback(() => {
     cancelReadRef.current = true;
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.src = "";
+      audioRef.current = null;
+    }
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
@@ -64,6 +78,12 @@ export function GameTabsView({
 
   useEffect(() => {
     return () => {
+      cancelReadRef.current = true;
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.src = "";
+        audioRef.current = null;
+      }
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
@@ -72,29 +92,57 @@ export function GameTabsView({
 
   const speakFromIndex = useCallback(
     (startIndex: number, includeVictimIntro = false) => {
-      if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-      window.speechSynthesis.cancel();
+      // Stop any ongoing playback cleanly
+      cancelReadRef.current = true;
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.src = "";
+        audioRef.current = null;
+      }
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+
       cancelReadRef.current = false;
       setIsReading(true);
 
-      const speechLang = lang === "en" ? "en-US" : lang === "zh" ? "zh-CN" : "th-TH";
-      const voices = window.speechSynthesis.getVoices();
-      const matchedVoice =
-        voices.find((v) => v.lang.toLowerCase().startsWith(lang)) ?? null;
+      const cleanForSpeech = (raw: string) =>
+        raw
+          .replace(/\s*\(r\d+\)/gi, "")
+          .replace(/\s+/g, " ")
+          .trim();
+
+      const splitChunks = (text: string, maxLen = 175): string[] => {
+        const cleaned = cleanForSpeech(text);
+        if (cleaned.length <= maxLen) return cleaned ? [cleaned] : [];
+        const chunks: string[] = [];
+        let rest = cleaned;
+        while (rest.length > maxLen) {
+          let cut = rest.lastIndexOf(" ", maxLen);
+          if (cut < 60) cut = maxLen;
+          chunks.push(rest.slice(0, cut).trim());
+          rest = rest.slice(cut).trim();
+        }
+        if (rest) chunks.push(rest);
+        return chunks;
+      };
 
       const queue: Array<{ idx: number; text: string }> = [];
       if (includeVictimIntro && room.victim) {
-        queue.push({
-          idx: -1,
-          text: `${t.victimLabel} ${room.victim.name}. ${room.victim.description}. ${t.deathTimeLabel} ${room.victim.time_of_death}. ${t.discoveryTimeLabel} ${room.victim.discovery_time}. ${t.bodyConditionLabel} ${room.victim.body_condition}`,
-        });
+        const intro = `${t.victimLabel} ${room.victim.name} ${room.victim.description} ${t.deathTimeLabel} ${room.victim.time_of_death} ${t.discoveryTimeLabel} ${room.victim.discovery_time} ${t.bodyConditionLabel} ${room.victim.body_condition}`;
+        for (const chunk of splitChunks(intro)) {
+          queue.push({ idx: -1, text: chunk });
+        }
       }
       for (let i = startIndex; i < room.timeline.length; i++) {
         const item = room.timeline[i];
-        queue.push({
-          idx: i,
-          text: `${item.day_label} ${item.time}. ${item.event}`,
-        });
+        const line =
+          lang === "th"
+            ? `${item.day_label} เวลา ${item.time} ${item.event}`
+            : `${item.day_label} ${item.time}. ${item.event}`;
+        for (const chunk of splitChunks(line)) {
+          queue.push({ idx: i, text: chunk });
+        }
       }
 
       const playNext = (pos: number) => {
@@ -105,21 +153,46 @@ export function GameTabsView({
         }
         const entry = queue[pos];
         setReadingIdx(entry.idx);
-        const utter = new SpeechSynthesisUtterance(entry.text);
-        utter.lang = speechLang;
-        if (matchedVoice) utter.voice = matchedVoice;
-        utter.rate = readSpeed;
-        utter.onend = () => playNext(pos + 1);
-        utter.onerror = () => {
+
+        const audio = new Audio(
+          `/api/tts?lang=${encodeURIComponent(lang)}&text=${encodeURIComponent(entry.text)}`
+        );
+        audio.playbackRate = readSpeedRef.current;
+        audioRef.current = audio;
+
+        audio.onended = () => {
+          if (!cancelReadRef.current) playNext(pos + 1);
+        };
+        audio.onerror = () => {
+          // Graceful fallback to browser speechSynthesis if TTS proxy fails
+          if (cancelReadRef.current) return;
+          if (typeof window !== "undefined" && "speechSynthesis" in window) {
+            const utter = new SpeechSynthesisUtterance(entry.text);
+            utter.lang = lang === "en" ? "en-US" : lang === "zh" ? "zh-CN" : "th-TH";
+            utter.rate = readSpeedRef.current;
+            utter.onend = () => {
+              if (!cancelReadRef.current) playNext(pos + 1);
+            };
+            utter.onerror = () => {
+              setIsReading(false);
+              setReadingIdx(null);
+            };
+            window.speechSynthesis.speak(utter);
+          } else {
+            setIsReading(false);
+            setReadingIdx(null);
+          }
+        };
+
+        audio.play().catch(() => {
           setIsReading(false);
           setReadingIdx(null);
-        };
-        window.speechSynthesis.speak(utter);
+        });
       };
 
       playNext(0);
     },
-    [lang, readSpeed, room.timeline, room.victim, t]
+    [lang, room.timeline, room.victim, t]
   );
 
   const readBtnLabel =
