@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import {
   BookOpenCheck,
   FileSearch,
@@ -344,17 +345,29 @@ export function HowToPlayModal({
   onClose: () => void;
 }) {
   const { lang } = useLanguage();
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const content = GUIDE_CONTENT[lang];
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#12121a] shadow-2xl"
+        className="ui-pop-in flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#12121a] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

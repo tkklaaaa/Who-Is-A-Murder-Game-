@@ -12,11 +12,61 @@
 
 body {
   background:
-    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(225, 29, 72, 0.12), transparent),
-    radial-gradient(ellipse 60% 40% at 80% 0%, rgba(217, 119, 6, 0.06), transparent),
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(225, 29, 72, 0.14), transparent),
+    radial-gradient(ellipse 60% 40% at 80% 0%, rgba(217, 119, 6, 0.08), transparent),
     #09090d;
   color: var(--foreground);
   transition: background-color 0.2s ease, color 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Crisp keyboard focus ring (WCAG 2.2) */
+:focus-visible {
+  outline: 2px solid #f43f5e;
+  outline-offset: 2px;
+}
+
+/* Smooth custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(161, 161, 170, 0.28);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(161, 161, 170, 0.48);
+}
+
+/* Subtle modal/popup entrance animation */
+@keyframes uiPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ui-pop-in {
+  animation: uiPopIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Luxury Ivory Light Mode */
@@ -112,8 +162,9 @@ html.light .from-indigo-950\/35 {
 
 html.light .border-white\/5,
 html.light .border-white\/10,
-html.light .border-white\/15 {
-  border-color: rgba(24, 24, 27, 0.12) !important;
+html.light .border-white\/15,
+html.light .border-zinc-700 {
+  border-color: rgba(24, 24, 27, 0.14) !important;
 }
 
 html.light .text-amber-100,

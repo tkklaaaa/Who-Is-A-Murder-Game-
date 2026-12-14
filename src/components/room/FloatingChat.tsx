@@ -112,9 +112,9 @@ export function FloatingChat({
   }
 
   return (
-    <div className="fixed right-4 bottom-4 z-40 sm:right-6 sm:bottom-6">
+    <div className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 sm:right-6 sm:bottom-6">
       {open && (
-        <div className="mb-3 flex h-[450px] w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#12121a]/95 shadow-2xl backdrop-blur-xl">
+        <div className="ui-pop-in mb-3 flex h-[450px] w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#12121a]/95 shadow-2xl backdrop-blur-xl">
           {/* Header */}
           <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-white/[0.03] px-4 py-3">
             <div className="flex items-center gap-2">

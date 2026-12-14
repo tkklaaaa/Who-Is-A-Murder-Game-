@@ -88,15 +88,15 @@ export default function HomePage() {
             <Sparkles className="h-3.5 w-3.5 text-amber-300" />
             <span>{t.heroBadge}</span>
           </div>
-          <h1 className="font-serif text-4xl font-bold tracking-tight text-white sm:text-6xl">
+          <h1 className="text-balance font-serif text-4xl font-bold tracking-tight text-white sm:text-6xl">
             Who is a <span className="text-rose-500">Murder?</span>
           </h1>
-          <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-zinc-400 sm:text-base">
+          <p className="mx-auto mt-4 max-w-xl text-balance text-sm leading-relaxed text-zinc-400 sm:text-base">
             {t.heroDesc}
           </p>
 
           {/* 3-Step Minimalist Guide */}
-          <div className="mx-auto mt-8 grid max-w-3xl grid-cols-3 gap-3 text-left">
+          <div className="mx-auto mt-8 grid max-w-3xl grid-cols-1 gap-3 text-left sm:grid-cols-3">
             <div className="rounded-2xl border border-white/5 bg-white/[0.02] p-3.5">
               <div className="text-xs font-semibold text-amber-300">{t.step1Title}</div>
               <p className="mt-1 text-xs text-zinc-400">{t.step1Desc}</p>
@@ -173,7 +173,7 @@ export default function HomePage() {
                   <Flame className="h-3.5 w-3.5 text-rose-400" />
                   {t.toneLabel}
                 </label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   {TONE_KEYS.map((key) => {
                     const info = t.tones[key];
                     return (
@@ -250,7 +250,7 @@ export default function HomePage() {
               <button
                 type="submit"
                 disabled={creating}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-rose-600 to-rose-500 py-3.5 text-sm font-semibold text-white shadow-lg shadow-rose-600/20 transition hover:brightness-110 disabled:opacity-50"
+                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-rose-600 to-rose-500 py-3.5 text-sm font-semibold text-white shadow-lg shadow-rose-600/20 transition hover:brightness-110 active:scale-[0.98] disabled:opacity-50"
               >
                 <span>{creating ? t.creatingBtn : t.createBtn}</span>
                 <ArrowRight className="h-4 w-4" />
@@ -292,7 +292,7 @@ export default function HomePage() {
 
             <button
               type="submit"
-              className="mt-8 flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-600/90 py-3.5 text-sm font-semibold text-white shadow-lg shadow-emerald-600/15 transition hover:bg-emerald-500"
+              className="mt-8 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-600/90 py-3.5 text-sm font-semibold text-white shadow-lg shadow-emerald-600/15 transition hover:bg-emerald-500 active:scale-[0.98]"
             >
               <span>{t.joinBtn}</span>
               <ArrowRight className="h-4 w-4" />

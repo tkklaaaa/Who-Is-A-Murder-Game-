@@ -33,13 +33,13 @@ export function TimerDisplay({ gameEndsAt }: { gameEndsAt: string | null }) {
 
   return (
     <div
-      className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 font-mono text-lg font-bold ${
+      className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 font-mono text-lg font-bold tabular-nums shadow-sm ${
         isUrgent
           ? "border-rose-500/50 bg-rose-500/15 text-rose-300"
           : "border-zinc-700 bg-zinc-900 text-zinc-100"
       }`}
     >
-      <Clock className="h-4 w-4" />
+      <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span>
         {String(mins).padStart(2, "0")}:{String(secs).padStart(2, "0")}
       </span>

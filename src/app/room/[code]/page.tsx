@@ -630,7 +630,7 @@ export default function RoomPage() {
   );
 
   return (
-    <div className="min-h-screen pb-16">
+    <div className="min-h-screen pb-28 sm:pb-24">
       <Navbar showHomeLink confirmLeave={Boolean((me || isHost) && room.status !== "REVEAL")} />
 
       <main className="mx-auto max-w-5xl px-4 py-6">
@@ -796,12 +796,14 @@ export default function RoomPage() {
       {/* Phase Change Announcement Pop-up */}
       {phasePopup && (
         <div
+          role="dialog"
+          aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 px-4 backdrop-blur-sm"
           onClick={() => setPhasePopup(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-sm rounded-3xl border bg-[#12121a] p-6 shadow-2xl ${
+            className={`ui-pop-in w-full max-w-sm rounded-3xl border bg-[#12121a] p-6 shadow-2xl ${
               phasePopup.tone === "rose"
                 ? "border-rose-500/50"
                 : phasePopup.tone === "indigo"

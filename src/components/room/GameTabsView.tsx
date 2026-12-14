@@ -133,39 +133,48 @@ export function GameTabsView({
   return (
     <div className="space-y-6">
       {me && (
-        <div className="flex gap-1.5 rounded-2xl border border-white/10 bg-zinc-900/70 p-1.5 backdrop-blur-xl">
+        <div
+          role="tablist"
+          className="sticky top-[68px] z-20 flex gap-1.5 rounded-2xl border border-white/10 bg-zinc-900/80 p-1.5 shadow-lg backdrop-blur-xl"
+        >
           <button
+            role="tab"
+            aria-selected={activeTab === "timeline"}
             onClick={() => setActiveTab("timeline")}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold transition sm:text-sm ${
+            className={`flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-semibold transition active:scale-[0.98] sm:text-sm ${
               activeTab === "timeline"
                 ? "bg-white/10 text-white"
                 : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
-            <BookOpen className="h-4 w-4" />
-            {t.tabTimeline}
+            <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">{t.tabTimeline}</span>
           </button>
           <button
+            role="tab"
+            aria-selected={activeTab === "secret"}
             onClick={() => setActiveTab("secret")}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold transition sm:text-sm ${
+            className={`flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-semibold transition active:scale-[0.98] sm:text-sm ${
               activeTab === "secret"
                 ? "bg-rose-600 text-white shadow-sm shadow-rose-600/30"
                 : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
-            <KeyRound className="h-4 w-4" />
-            {t.tabSecret}
+            <KeyRound className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">{t.tabSecret}</span>
           </button>
           <button
+            role="tab"
+            aria-selected={activeTab === "notes"}
             onClick={() => setActiveTab("notes")}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold transition sm:text-sm ${
+            className={`flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-semibold transition active:scale-[0.98] sm:text-sm ${
               activeTab === "notes"
                 ? "bg-white/10 text-white"
                 : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
-            <FileText className="h-4 w-4" />
-            {t.tabNotes}
+            <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">{t.tabNotes}</span>
           </button>
         </div>
       )}
