@@ -13,6 +13,8 @@ interface FloatingChatProps {
   canSend: boolean;
   isSilenced?: boolean;
   onSend: (text: string, recipientName?: string | null) => Promise<void>;
+  inline?: boolean;
+  hasBottomBar?: boolean;
 }
 
 export function FloatingChat({
@@ -23,6 +25,8 @@ export function FloatingChat({
   canSend,
   isSilenced = false,
   onSend,
+  inline = false,
+  hasBottomBar = false,
 }: FloatingChatProps) {
   const { t, lang } = useLanguage();
   const [open, setOpen] = useState(false);
@@ -111,10 +115,29 @@ export function FloatingChat({
     }
   }
 
+  const showPanel = inline || open;
+
   return (
-    <div className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 sm:right-6 sm:bottom-6">
-      {open && (
-        <div className="ui-pop-in mb-3 flex h-[450px] w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#12121a]/95 shadow-2xl backdrop-blur-xl">
+    <div
+      data-testid={inline ? "desktop-inline-chat" : "mobile-floating-chat"}
+      className={
+        inline
+          ? "w-full"
+          : `fixed right-4 z-40 sm:right-6 ${
+              hasBottomBar
+                ? "bottom-[calc(4.5rem+env(safe-area-inset-bottom))] lg:hidden"
+                : "bottom-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-6"
+            }`
+      }
+    >
+      {showPanel && (
+        <div
+          className={
+            inline
+              ? "flex h-[420px] w-full flex-col overflow-hidden rounded-3xl border border-white/10 bg-zinc-900/60 backdrop-blur-xl"
+              : "ui-pop-in mb-3 flex h-[450px] w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#12121a]/95 shadow-2xl backdrop-blur-xl"
+          }
+        >
           {/* Header */}
           <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-white/[0.03] px-4 py-3">
             <div className="flex items-center gap-2">
@@ -132,17 +155,19 @@ export function FloatingChat({
                 }`}
                 title={autoLabel}
               >
-                <Languages className="h-3 w-3" />
+                <Languages className="h-3 w-3" aria-hidden="true" />
                 <span>{autoLabel}</span>
               </button>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="rounded-lg p-1 text-zinc-400 transition hover:bg-white/10 hover:text-white"
-                aria-label="Close chat"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              {!inline && (
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="rounded-lg p-1 text-zinc-400 transition hover:bg-white/10 hover:text-white"
+                  aria-label="Close chat"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
             </div>
           </div>
 
@@ -285,19 +310,21 @@ export function FloatingChat({
       )}
 
       {/* Floating Messenger Bubble Button */}
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="relative ml-auto flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-tr from-rose-600 to-rose-500 text-white shadow-xl shadow-rose-600/30 transition hover:scale-105 active:scale-95"
-        aria-label={t.tabChat}
-      >
-        {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
-        {unread > 0 && (
-          <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-500 px-1 text-[11px] font-bold text-white shadow">
-            {unread > 99 ? "99+" : unread}
-          </span>
-        )}
-      </button>
+      {!inline && (
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="relative ml-auto flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-tr from-rose-600 to-rose-500 text-white shadow-xl shadow-rose-600/30 transition hover:scale-105 active:scale-95"
+          aria-label={t.tabChat}
+        >
+          {open ? <X className="h-6 w-6" aria-hidden="true" /> : <MessageCircle className="h-6 w-6" aria-hidden="true" />}
+          {unread > 0 && (
+            <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-500 px-1 text-[11px] font-bold text-white shadow">
+              {unread > 99 ? "99+" : unread}
+            </span>
+          )}
+        </button>
+      )}
     </div>
   );
 }

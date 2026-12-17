@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
+  ChevronDown,
   Clock,
   Flame,
   Gauge,
@@ -30,6 +31,8 @@ export default function HomePage() {
   const [joinCode, setJoinCode] = useState("");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"join" | "create">("join");
+  const [showGuide, setShowGuide] = useState(false);
 
   useEffect(() => {
     setLocation(t.presets[0]);
@@ -81,48 +84,107 @@ export default function HomePage() {
     <div className="min-h-screen">
       <Navbar />
 
-      <main className="mx-auto max-w-5xl px-4 py-12 sm:py-16">
+      <main className="mx-auto max-w-3xl px-4 py-6 sm:py-12">
         {/* Hero */}
-        <section className="mb-12 text-center">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-amber-400/20 bg-amber-400/5 px-4 py-1.5 text-xs font-medium tracking-wide text-amber-200">
-            <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+        <section className="mb-6 text-center sm:mb-8">
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-amber-400/20 bg-amber-400/5 px-3.5 py-1 text-xs font-medium tracking-wide text-amber-200">
+            <Sparkles className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
             <span>{t.heroBadge}</span>
           </div>
-          <h1 className="text-balance font-serif text-4xl font-bold tracking-tight text-white sm:text-6xl">
+          <h1 className="text-balance font-serif text-3xl font-bold tracking-tight text-white sm:text-5xl">
             Who is a <span className="text-rose-500">Murder?</span>
           </h1>
-          <p className="mx-auto mt-4 max-w-xl text-balance text-sm leading-relaxed text-zinc-400 sm:text-base">
+          <p className="mx-auto mt-2.5 max-w-xl text-balance text-sm leading-relaxed text-zinc-400 sm:text-base">
             {t.heroDesc}
           </p>
 
-          {/* 3-Step Minimalist Guide */}
-          <div className="mx-auto mt-8 grid max-w-3xl grid-cols-1 gap-3 text-left sm:grid-cols-3">
-            <div className="rounded-2xl border border-white/5 bg-white/[0.02] p-3.5">
-              <div className="text-xs font-semibold text-amber-300">{t.step1Title}</div>
-              <p className="mt-1 text-xs text-zinc-400">{t.step1Desc}</p>
-            </div>
-            <div className="rounded-2xl border border-white/5 bg-white/[0.02] p-3.5">
-              <div className="text-xs font-semibold text-rose-400">{t.step2Title}</div>
-              <p className="mt-1 text-xs text-zinc-400">{t.step2Desc}</p>
-            </div>
-            <div className="rounded-2xl border border-white/5 bg-white/[0.02] p-3.5">
-              <div className="text-xs font-semibold text-emerald-400">{t.step3Title}</div>
-              <p className="mt-1 text-xs text-zinc-400">{t.step3Desc}</p>
-            </div>
+          {/* Collapsible 3-Step Guide */}
+          <div className="mt-4">
+            <button
+              type="button"
+              onClick={() => setShowGuide((prev) => !prev)}
+              aria-expanded={showGuide}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-xs font-medium text-zinc-300 transition hover:bg-white/10"
+            >
+              <span>{t.quickGuideToggle}</span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${showGuide ? "rotate-180" : ""}`}
+                aria-hidden="true"
+              />
+            </button>
+            {showGuide && (
+              <div className="mx-auto mt-3 grid max-w-3xl grid-cols-1 gap-2.5 text-left sm:grid-cols-3">
+                <div className="rounded-2xl border border-white/5 bg-white/[0.02] p-3.5">
+                  <div className="text-xs font-semibold text-amber-300">{t.step1Title}</div>
+                  <p className="mt-1 text-xs text-zinc-400">{t.step1Desc}</p>
+                </div>
+                <div className="rounded-2xl border border-white/5 bg-white/[0.02] p-3.5">
+                  <div className="text-xs font-semibold text-rose-400">{t.step2Title}</div>
+                  <p className="mt-1 text-xs text-zinc-400">{t.step2Desc}</p>
+                </div>
+                <div className="rounded-2xl border border-white/5 bg-white/[0.02] p-3.5">
+                  <div className="text-xs font-semibold text-emerald-400">{t.step3Title}</div>
+                  <p className="mt-1 text-xs text-zinc-400">{t.step3Desc}</p>
+                </div>
+              </div>
+            )}
           </div>
         </section>
 
         {error && (
-          <div className="mx-auto mb-6 max-w-2xl rounded-2xl border border-rose-500/30 bg-rose-950/40 px-4 py-3 text-sm text-rose-200 backdrop-blur-md">
+          <div className="mx-auto mb-5 max-w-xl rounded-2xl border border-rose-500/30 bg-rose-950/40 px-4 py-3 text-sm text-rose-200 backdrop-blur-md">
             {error}
           </div>
         )}
 
-        <div className="grid gap-6 lg:grid-cols-12">
-          {/* Create Room (7 cols) */}
+        {/* Segmented Join / Create Switcher */}
+        <div
+          role="tablist"
+          aria-label="Room action"
+          className="mx-auto mb-5 grid max-w-xl grid-cols-2 gap-1.5 rounded-2xl border border-white/10 bg-zinc-900/70 p-1.5 backdrop-blur-xl"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "join"}
+            onClick={() => {
+              setActiveTab("join");
+              setError(null);
+            }}
+            className={`flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
+              activeTab === "join"
+                ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20"
+                : "text-zinc-400 hover:text-white"
+            }`}
+          >
+            <Users className="h-4 w-4" aria-hidden="true" />
+            <span>{t.joinRoomTitle}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "create"}
+            onClick={() => {
+              setActiveTab("create");
+              setError(null);
+            }}
+            className={`flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
+              activeTab === "create"
+                ? "bg-rose-600 text-white shadow-md shadow-rose-600/20"
+                : "text-zinc-400 hover:text-white"
+            }`}
+          >
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            <span>{t.createRoomTitle}</span>
+          </button>
+        </div>
+
+        <div className="mx-auto max-w-xl">
+          {/* Create Room */}
+          {activeTab === "create" && (
           <form
             onSubmit={handleCreateRoom}
-            className="rounded-3xl border border-white/10 bg-zinc-900/50 p-6 shadow-2xl backdrop-blur-xl sm:p-8 lg:col-span-7"
+            className="rounded-3xl border border-white/10 bg-zinc-900/50 p-5 shadow-2xl backdrop-blur-xl sm:p-8"
           >
             <div className="mb-6 flex items-center justify-between border-b border-white/10 pb-4">
               <div>
@@ -257,11 +319,13 @@ export default function HomePage() {
               </button>
             </div>
           </form>
+          )}
 
-          {/* Join Room (5 cols) */}
+          {/* Join Room */}
+          {activeTab === "join" && (
           <form
             onSubmit={handleJoinRoom}
-            className="flex flex-col justify-between rounded-3xl border border-white/10 bg-zinc-900/50 p-6 shadow-2xl backdrop-blur-xl sm:p-8 lg:col-span-5"
+            className="flex flex-col justify-between rounded-3xl border border-white/10 bg-zinc-900/50 p-5 shadow-2xl backdrop-blur-xl sm:p-8"
           >
             <div>
               <div className="mb-6 flex items-center justify-between border-b border-white/10 pb-4">
@@ -298,6 +362,7 @@ export default function HomePage() {
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>
+          )}
         </div>
       </main>
     </div>

@@ -30,6 +30,7 @@ interface VoiceChannelProps {
   roomCode: string;
   displayName: string;
   forceMuted?: boolean;
+  compact?: boolean;
 }
 
 const ICE_SERVERS: RTCIceServer[] = [
@@ -60,6 +61,7 @@ export function VoiceChannel({
   roomCode,
   displayName,
   forceMuted = false,
+  compact = false,
 }: VoiceChannelProps) {
   const { t } = useLanguage();
   const [status, setStatus] = useState<"idle" | "connecting" | "connected">("idle");
@@ -68,6 +70,7 @@ export function VoiceChannel({
   const [peers, setPeers] = useState<VoicePeerState[]>([]);
   const [remoteStreams, setRemoteStreams] = useState<Record<string, MediaStream>>({});
   const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
 
   const statusRef = useRef<"idle" | "connecting" | "connected">("idle");
   const myPeerIdRef = useRef<string>("");
@@ -609,6 +612,181 @@ export function VoiceChannel({
       muted: nextDeafened ? true : mutedRef.current,
       speaking: false,
     });
+  }
+
+  if (compact) {
+    return (
+      <div className="relative">
+        <div className="flex items-center gap-1.5">
+          {status === "connected" && (
+            <button
+              type="button"
+              onClick={toggleMute}
+              disabled={forceMuted}
+              aria-label={forceMuted ? t.voiceForceMuted : muted ? t.voiceUnmute : t.voiceMute}
+              className={`inline-flex min-h-[44px] items-center justify-center rounded-xl border px-2.5 text-xs font-semibold transition disabled:opacity-60 ${
+                muted || forceMuted
+                  ? "border-rose-500/40 bg-rose-500/20 text-rose-200"
+                  : "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
+              }`}
+            >
+              {muted || forceMuted ? (
+                <MicOff className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Mic className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setExpanded((prev) => !prev)}
+            aria-expanded={expanded}
+            aria-label={t.voiceTitle}
+            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+              status === "connected" || peers.length > 0
+                ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                : "border-indigo-400/30 bg-indigo-500/15 text-indigo-200 hover:bg-indigo-500/25"
+            }`}
+          >
+            <Radio
+              className={`h-3.5 w-3.5 ${
+                status === "connected" || peers.length > 0 ? "animate-pulse" : ""
+              }`}
+              aria-hidden="true"
+            />
+            <span className="hidden sm:inline">{t.voiceTitle}</span>
+            {peers.length > 0 && (
+              <span className="rounded-full bg-emerald-500/25 px-1.5 py-0.5 text-[10px] font-bold">
+                {peers.length}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {expanded && (
+          <div className="ui-pop-in absolute right-0 top-full z-40 mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-indigo-400/25 bg-[#12121a] p-4 shadow-2xl backdrop-blur-xl">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div>
+                <div className="text-sm font-bold text-white">{t.voiceTitle}</div>
+                <p className="text-[11px] text-zinc-400">{t.voiceHint}</p>
+              </div>
+              {peers.length > 0 && (
+                <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                  {peers.length} {t.voiceOnlineCount}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {status === "idle" && (
+                <button
+                  type="button"
+                  onClick={joinVoice}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500"
+                >
+                  <PhoneCall className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t.voiceJoinBtn}
+                </button>
+              )}
+              {status === "connecting" && (
+                <span className="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-center text-xs text-zinc-300">
+                  {t.voiceConnecting}
+                </span>
+              )}
+              {status === "connected" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={toggleMute}
+                    disabled={forceMuted}
+                    className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition disabled:opacity-60 ${
+                      muted || forceMuted
+                        ? "border-rose-500/40 bg-rose-500/20 text-rose-200"
+                        : "border-white/10 bg-white/5 text-zinc-100 hover:bg-white/10"
+                    }`}
+                  >
+                    {muted || forceMuted ? (
+                      <MicOff className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>{forceMuted ? t.voiceForceMuted : muted ? t.voiceUnmute : t.voiceMute}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleDeafen}
+                    className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                      deafened
+                        ? "border-amber-500/40 bg-amber-500/20 text-amber-200"
+                        : "border-white/10 bg-white/5 text-zinc-100 hover:bg-white/10"
+                    }`}
+                  >
+                    {deafened ? (
+                      <HeadphoneOff className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>{deafened ? t.voiceUndeafen : t.voiceDeafen}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={leaveVoice}
+                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-rose-500"
+                  >
+                    <PhoneOff className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{t.voiceLeaveBtn}</span>
+                  </button>
+                </>
+              )}
+            </div>
+
+            {voiceError && (
+              <div className="mt-3 rounded-xl border border-rose-500/30 bg-rose-950/40 px-3 py-2 text-xs text-rose-200">
+                {voiceError}
+              </div>
+            )}
+
+            {peers.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-1.5 border-t border-white/10 pt-3">
+                {peers.map((p) => {
+                  const isMe = Boolean(myPeerIdRef.current && p.peerId === myPeerIdRef.current);
+                  const hasAudio = Boolean(remoteStreams[p.peerId]);
+                  return (
+                    <div
+                      key={p.peerId}
+                      className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs ${
+                        p.speaking
+                          ? "border-emerald-400 bg-emerald-500/20 text-white"
+                          : "border-white/10 bg-black/40 text-zinc-200"
+                      }`}
+                    >
+                      <span className="font-semibold">{p.name}</span>
+                      {isMe && (
+                        <span className="rounded bg-white/10 px-1 text-[9px] text-zinc-300">
+                          {t.youBadge}
+                        </span>
+                      )}
+                      {!isMe && status === "connected" && hasAudio && (
+                        <Volume2 className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                      )}
+                      {p.muted && <MicOff className="h-3 w-3 text-rose-400" aria-hidden="true" />}
+                      {p.deafened && (
+                        <HeadphoneOff className="h-3 w-3 text-amber-400" aria-hidden="true" />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {Object.entries(remoteStreams).map(([peerId, stream]) => (
+          <RemoteAudio key={peerId} stream={stream} deafened={deafened} />
+        ))}
+      </div>
+    );
   }
 
   return (

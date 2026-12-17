@@ -78,8 +78,10 @@ html.light body {
   color: #18181b;
 }
 
-html.light nav {
-  background-color: rgba(255, 255, 255, 0.85) !important;
+html.light nav,
+html.light .bg-\[\#09090d\]\/85,
+html.light .bg-\[\#09090d\]\/95 {
+  background-color: rgba(255, 255, 255, 0.9) !important;
   border-color: rgba(24, 24, 27, 0.1) !important;
 }
 

@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Loader2, Scale, Skull, Vote } from "lucide-react";
-import { TimerDisplay } from "@/components/TimerDisplay";
 import { useLanguage } from "@/lib/i18n";
 import type { PlayerPrivateView, PublicRoomView } from "@/lib/types";
 
@@ -54,9 +53,6 @@ export function VotingSection({ room, me, onVote }: VotingSectionProps) {
             </span>
           )}
         </div>
-        {votingState?.is_tiebreaker && votingState.tiebreaker_ends_at && (
-          <TimerDisplay gameEndsAt={votingState.tiebreaker_ends_at} />
-        )}
       </div>
 
       <p className="mb-4 text-xs text-zinc-400">{voteDelayHint}</p>

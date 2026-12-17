@@ -6,7 +6,7 @@ import { AlertTriangle, BellRing, Skull, Sparkles, X } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { TimerDisplay } from "@/components/TimerDisplay";
 import { FloatingChat } from "@/components/room/FloatingChat";
-import { GameTabsView } from "@/components/room/GameTabsView";
+import { GameTabsView, type GameTabId } from "@/components/room/GameTabsView";
 import { HostPanel } from "@/components/room/HostPanel";
 import { LobbyView } from "@/components/room/LobbyView";
 import { RevealSection } from "@/components/room/RevealSection";
@@ -34,7 +34,7 @@ export default function RoomPage() {
   const [playerToken, setPlayerToken] = useState<string | null>(null);
 
   const [joining, setJoining] = useState(false);
-  const [activeTab, setActiveTab] = useState<"secret" | "timeline" | "notes">("timeline");
+  const [activeTab, setActiveTab] = useState<GameTabId>("case");
   const [notesDraft, setNotesDraft] = useState("");
   const [notesSaved, setNotesSaved] = useState(false);
   const [busyAction, setBusyAction] = useState(false);
@@ -50,8 +50,10 @@ export default function RoomPage() {
     title: string;
     desc: string;
     tone: "rose" | "indigo" | "amber" | "emerald";
-    actionTab?: "timeline" | "secret";
+    kind: "toast" | "modal";
+    actionTab?: "case" | "secret";
   } | null>(null);
+  const [showCluesInEndPhase, setShowCluesInEndPhase] = useState(false);
   const prevStatusRef = useRef<GameStatus | null>(null);
   const prevKillIdRef = useRef<string | null>(null);
   const prevVoteKeyRef = useRef<string | null>(null);
@@ -133,7 +135,8 @@ export default function RoomPage() {
         title: t.midgameKillTitle,
         desc: `${room.midgame_kill.player_name} ${t.midgameKillSub}`,
         tone: "rose",
-        actionTab: "timeline",
+        kind: "modal",
+        actionTab: "case",
       });
       return;
     }
@@ -144,6 +147,7 @@ export default function RoomPage() {
           title: t.tiebreakerBanner,
           desc: room.voting_state.last_round_message || "",
           tone: "amber",
+          kind: "modal",
         });
         return;
       }
@@ -152,6 +156,7 @@ export default function RoomPage() {
           title: `${t.voteRoundLabel} 2 / 2`,
           desc: room.voting_state.last_round_message || "",
           tone: "emerald",
+          kind: "modal",
         });
         return;
       }
@@ -163,11 +168,12 @@ export default function RoomPage() {
           title: t.statuses.PRIVATE_CLUES,
           desc:
             lang === "en"
-              ? "Check 'Role & Secret Clue' tab for your mid-game testimony!"
+              ? "Check 'Secret' tab for your mid-game testimony!"
               : lang === "zh"
-              ? "请前往“身份与秘密线索”查看你的中期补充证词！"
-              : "เปิดดูคำให้การภายหลัง (กลางเกม) ได้ที่แท็บ 'บทบาท & คำใบ้ลับ'",
+              ? "请前往“机密”查看你的中期补充证词！"
+              : "เปิดดูคำให้การภายหลัง (กลางเกม) ได้ที่แท็บ 'บทลับ'",
           tone: "indigo",
+          kind: "modal",
           actionTab: "secret",
         });
       } else if (room.status === "FINAL_CLUE") {
@@ -175,14 +181,16 @@ export default function RoomPage() {
           title: t.statuses.FINAL_CLUE,
           desc:
             lang === "en"
-              ? "Final global clues have been unlocked in 'Case & Timeline'."
+              ? "Final global clues have been unlocked in 'Case'."
               : lang === "zh"
-              ? "最终公共线索已在“案情与时间线”解锁！"
-              : "เปิดคำใบ้รวมช่วงท้ายแล้ว ดูได้ที่แท็บ 'คดี & ไทม์ไลน์'",
+              ? "最终公共线索已在“案情”解锁！"
+              : "เปิดคำใบ้รวมช่วงท้ายแล้ว ดูได้ที่แท็บ 'คดี'",
           tone: "amber",
-          actionTab: "timeline",
+          kind: "toast",
+          actionTab: "case",
         });
       } else if (room.status === "VOTING") {
+        setShowCluesInEndPhase(false);
         setPhasePopup({
           title: t.statuses.VOTING,
           desc:
@@ -190,10 +198,12 @@ export default function RoomPage() {
               ? "Cast your secret vote now!"
               : lang === "zh"
               ? "请立刻投出你怀疑的凶手！"
-              : "ถึงเวลาโหวตลับ! เลื่อนลงไปเลือกผู้ต้องสงสัยได้เลย",
+              : "ถึงเวลาโหวตลับ! เลือกผู้ต้องสงสัยได้เลย",
           tone: "emerald",
+          kind: "modal",
         });
       } else if (room.status === "REVEAL") {
+        setShowCluesInEndPhase(false);
         setPhasePopup({
           title: t.statuses.REVEAL,
           desc:
@@ -201,20 +211,22 @@ export default function RoomPage() {
               ? "The truth has been revealed!"
               : lang === "zh"
               ? "真相已揭晓！"
-              : "ปิดโหวตแล้ว! เลื่อนลงไปดูเฉลยฆาตกรตัวจริงได้เลย",
+              : "ปิดโหวตแล้ว! ดูเฉลยฆาตกรตัวจริงได้เลย",
           tone: "rose",
+          kind: "modal",
         });
-      } else if (room.status === "BRIEFING") {
+      } else if (room.status === "BRIEFING" || room.status === "INVESTIGATION_1" || room.status === "INVESTIGATION_2") {
         setPhasePopup({
-          title: t.statuses.BRIEFING,
+          title: t.statuses[room.status],
           desc:
             lang === "en"
-              ? "The case has begun. Read the timeline and check your secret dossier."
+              ? "Check the Case and Secret tabs for updates."
               : lang === "zh"
-              ? "案件开始！请阅读时间线并查看你的机密档案。"
-              : "เริ่มคดีแล้ว! อ่านไทม์ไลน์และเปิดซองลับเพื่อสวมบทบาทได้เลย",
+              ? "请查看案情与机密标签页。"
+              : "ดูไทม์ไลน์และข้อมูลได้ที่แท็บ 'คดี' และ 'บทลับ'",
           tone: "rose",
-          actionTab: "timeline",
+          kind: "toast",
+          actionTab: "case",
         });
       }
     }
@@ -633,35 +645,49 @@ export default function RoomPage() {
     <div className="min-h-screen pb-28 sm:pb-24">
       <Navbar showHomeLink confirmLeave={Boolean((me || isHost) && room.status !== "REVEAL")} />
 
-      <main className="mx-auto max-w-5xl px-4 py-6">
-        <header className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-white/10 bg-zinc-900/50 p-5 backdrop-blur-xl">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-xl border border-rose-500/30 bg-rose-500/15 px-3 py-1 font-mono text-sm font-bold tracking-wider text-rose-300">
-                {room.code}
-              </span>
-              <span className="rounded-xl border border-white/10 bg-white/5 px-3 py-1 text-xs text-zinc-200">
-                {room.location}
-              </span>
-              <span className="rounded-xl border border-amber-400/20 bg-amber-400/10 px-3 py-1 text-xs text-amber-200">
-                {t.difficulties[room.difficulty]?.label ?? room.difficulty}
-              </span>
-            </div>
-            <div className="mt-2.5 flex items-center gap-2 text-sm">
-              <span className="h-2 w-2 rounded-full bg-emerald-400" />
-              <span className="text-zinc-400">{t.statusPrefix}</span>
-              <span className="font-semibold text-white">{t.statuses[room.status]}</span>
+      {/* Sticky Game Bar: Phase + Code + Timer + Compact Voice */}
+      <div
+        data-testid="sticky-game-bar"
+        className="sticky top-16 z-20 border-b border-white/10 bg-[#09090d]/85 backdrop-blur-xl"
+      >
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-3 py-2 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="shrink-0 rounded-lg border border-rose-500/30 bg-rose-500/15 px-2 py-1 font-mono text-xs font-bold tracking-wider text-rose-300">
+              {room.code}
+            </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
+                <span className="truncate">{t.statuses[room.status]}</span>
+              </div>
+              <div className="truncate text-[11px] text-zinc-400">
+                {room.location} · {t.difficulties[room.difficulty]?.label ?? room.difficulty}
+              </div>
             </div>
           </div>
 
-          <TimerDisplay gameEndsAt={room.game_ends_at} />
-        </header>
+          <div className="flex shrink-0 items-center gap-2">
+            <TimerDisplay
+              compact
+              gameEndsAt={
+                room.status === "VOTING" &&
+                room.voting_state?.is_tiebreaker &&
+                room.voting_state.tiebreaker_ends_at
+                  ? room.voting_state.tiebreaker_ends_at
+                  : room.game_ends_at
+              }
+            />
+            <VoiceChannel
+              compact
+              roomCode={room.code}
+              displayName={me ? me.name : isHost ? "Host" : "Guest"}
+              forceMuted={isKilledMidgame}
+            />
+          </div>
+        </div>
+      </div>
 
-        <VoiceChannel
-          roomCode={room.code}
-          displayName={me ? me.name : isHost ? "Host" : "Guest"}
-          forceMuted={isKilledMidgame}
-        />
+      <main className="mx-auto max-w-5xl px-4 py-5">
 
         {error && (
           <div className="mb-5 rounded-2xl border border-rose-500/30 bg-rose-950/50 px-4 py-3 text-sm text-rose-200">
@@ -714,76 +740,144 @@ export default function RoomPage() {
         )}
 
         {room.status !== "LOBBY" && room.status !== "GENERATING" && (
-          <div className="space-y-6">
-            {room.midgame_kill && (
-              <section className="rounded-3xl border border-rose-500/45 bg-gradient-to-br from-rose-950/50 to-zinc-900/80 p-5 backdrop-blur-xl">
-                <div className="flex items-center gap-2.5 text-rose-400">
-                  <Skull className="h-5 w-5 shrink-0 animate-pulse" />
-                  <h2 className="text-base font-bold text-white">{t.midgameKillTitle}</h2>
-                </div>
-                <p className="mt-2 text-sm leading-relaxed text-rose-100">
-                  {room.midgame_kill.incident_text}
-                </p>
-                <p className="mt-1.5 text-xs text-zinc-400">
-                  <span className="font-semibold text-rose-300">
-                    {room.midgame_kill.player_name}
-                  </span>{" "}
-                  {t.midgameKillSub}
-                </p>
-
-                {room.midgame_kill.last_words ? (
-                  <div className="mt-3 rounded-2xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
-                    <span className="font-semibold text-amber-300">{t.lastWordsLabel} </span>
-                    &ldquo;{room.midgame_kill.last_words}&rdquo;
+          <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
+            <div className="space-y-5 lg:col-span-8">
+              {room.midgame_kill && (
+                <section className="rounded-3xl border border-rose-500/45 bg-gradient-to-br from-rose-950/50 to-zinc-900/80 p-5 backdrop-blur-xl">
+                  <div className="flex items-center gap-2.5 text-rose-400">
+                    <Skull className="h-5 w-5 shrink-0 animate-pulse" aria-hidden="true" />
+                    <h2 className="text-base font-bold text-white">{t.midgameKillTitle}</h2>
                   </div>
-                ) : (
-                  me?.id === room.midgame_kill.player_id && (
-                    <form
-                      onSubmit={handleSubmitLastWords}
-                      className="mt-3 flex flex-wrap gap-2"
-                    >
-                      <input
-                        type="text"
-                        maxLength={160}
-                        value={lastWordsDraft}
-                        onChange={(e) => setLastWordsDraft(e.target.value)}
-                        placeholder={t.lastWordsPlaceholder}
-                        className="min-w-[200px] flex-1 rounded-xl border border-amber-400/30 bg-black/50 px-3.5 py-2 text-xs text-white placeholder-zinc-500 focus:border-amber-400 focus:outline-none"
-                      />
-                      <button
-                        type="submit"
-                        disabled={sendingLastWords || !lastWordsDraft.trim()}
-                        className="rounded-xl bg-amber-500 px-4 py-2 text-xs font-semibold text-black transition hover:bg-amber-400 disabled:opacity-40"
+                  <p className="mt-2 text-sm leading-relaxed text-rose-100">
+                    {room.midgame_kill.incident_text}
+                  </p>
+                  <p className="mt-1.5 text-xs text-zinc-400">
+                    <span className="font-semibold text-rose-300">
+                      {room.midgame_kill.player_name}
+                    </span>{" "}
+                    {t.midgameKillSub}
+                  </p>
+
+                  {room.midgame_kill.last_words ? (
+                    <div className="mt-3 rounded-2xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+                      <span className="font-semibold text-amber-300">{t.lastWordsLabel} </span>
+                      &ldquo;{room.midgame_kill.last_words}&rdquo;
+                    </div>
+                  ) : (
+                    me?.id === room.midgame_kill.player_id && (
+                      <form
+                        onSubmit={handleSubmitLastWords}
+                        className="mt-3 flex flex-wrap gap-2"
                       >
-                        {t.sendLastWordsBtn}
-                      </button>
-                    </form>
-                  )
-                )}
-              </section>
-            )}
+                        <input
+                          type="text"
+                          maxLength={160}
+                          value={lastWordsDraft}
+                          onChange={(e) => setLastWordsDraft(e.target.value)}
+                          placeholder={t.lastWordsPlaceholder}
+                          className="min-w-[200px] flex-1 rounded-xl border border-amber-400/30 bg-black/50 px-3.5 py-2 text-xs text-white placeholder-zinc-500 focus:border-amber-400 focus:outline-none"
+                        />
+                        <button
+                          type="submit"
+                          disabled={sendingLastWords || !lastWordsDraft.trim()}
+                          className="min-h-[44px] rounded-xl bg-amber-500 px-4 py-2 text-xs font-semibold text-black transition hover:bg-amber-400 disabled:opacity-40"
+                        >
+                          {t.sendLastWordsBtn}
+                        </button>
+                      </form>
+                    )
+                  )}
+                </section>
+              )}
 
-            <GameTabsView
-              room={room}
-              me={me}
-              activeTab={activeTab}
-              setActiveTab={setActiveTab}
-              notesDraft={notesDraft}
-              setNotesDraft={setNotesDraft}
-              notesSaved={notesSaved}
-              onSaveNotes={handleSaveNotes}
-            />
+              {(room.status === "VOTING" || room.status === "REVEAL") && (
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-zinc-900/60 px-4 py-2.5">
+                  <span className="text-xs font-semibold text-zinc-300">
+                    {t.statuses[room.status]}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowCluesInEndPhase((v) => !v)}
+                    className="min-h-[44px] rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/10"
+                  >
+                    {showCluesInEndPhase
+                      ? room.status === "VOTING"
+                        ? t.openVoting
+                        : t.statuses.REVEAL
+                      : lang === "en"
+                      ? "Review Clues"
+                      : lang === "zh"
+                      ? "查看线索"
+                      : "ดูเบาะแส"}
+                  </button>
+                </div>
+              )}
 
-            {room.status === "VOTING" && (
-              <VotingSection room={room} me={me} onVote={handleVote} />
-            )}
+              {(room.status !== "VOTING" && room.status !== "REVEAL") || showCluesInEndPhase ? (
+                <GameTabsView
+                  room={room}
+                  me={me}
+                  activeTab={activeTab}
+                  setActiveTab={setActiveTab}
+                  notesDraft={notesDraft}
+                  setNotesDraft={setNotesDraft}
+                  notesSaved={notesSaved}
+                  onSaveNotes={handleSaveNotes}
+                  hideNotesTab
+                />
+              ) : room.status === "VOTING" ? (
+                <VotingSection room={room} me={me} onVote={handleVote} />
+              ) : (
+                <RevealSection room={room} />
+              )}
+            </div>
 
-            {room.status === "REVEAL" && <RevealSection room={room} />}
+            {/* Desktop Right Rail: Pinned Notes + Inline Chat */}
+            <aside
+              data-testid="desktop-right-rail"
+              className="hidden space-y-5 lg:sticky lg:top-32 lg:col-span-4 lg:block"
+            >
+              {me && (
+                <section className="rounded-3xl border border-white/10 bg-zinc-900/60 p-4 backdrop-blur-xl">
+                  <div className="mb-2 flex items-center justify-between">
+                    <h2 className="text-sm font-bold text-white">{t.notesTitle}</h2>
+                    {notesSaved && <span className="text-xs text-emerald-400">{t.saved}</span>}
+                  </div>
+                  <textarea
+                    rows={4}
+                    value={notesDraft}
+                    onChange={(e) => setNotesDraft(e.target.value)}
+                    onBlur={handleSaveNotes}
+                    placeholder={t.notesPlaceholder}
+                    className="w-full rounded-2xl border border-white/10 bg-black/40 p-3 text-xs text-white placeholder-zinc-600 focus:border-rose-500/50 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveNotes}
+                    className="mt-2 min-h-[36px] rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10"
+                  >
+                    {t.saveNotes}
+                  </button>
+                </section>
+              )}
+
+              <FloatingChat
+                inline
+                publicMessages={room.chat_messages}
+                directMessages={me?.direct_messages ?? []}
+                players={room.players}
+                myName={me ? me.name : isHost ? "Host" : undefined}
+                canSend={Boolean(me || isHost)}
+                isSilenced={isKilledMidgame}
+                onSend={handleSendChat}
+              />
+            </aside>
           </div>
         )}
       </main>
 
       <FloatingChat
+        hasBottomBar={room.status !== "LOBBY" && room.status !== "GENERATING"}
         publicMessages={room.chat_messages}
         directMessages={me?.direct_messages ?? []}
         players={room.players}
@@ -793,8 +887,37 @@ export default function RoomPage() {
         onSend={handleSendChat}
       />
 
-      {/* Phase Change Announcement Pop-up */}
-      {phasePopup && (
+      {/* Routine Phase Toast (non-blocking) */}
+      {phasePopup && phasePopup.kind === "toast" && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="ui-pop-in fixed right-4 top-32 z-40 w-[calc(100vw-2rem)] max-w-sm rounded-2xl border border-white/15 bg-[#12121a]/95 p-3.5 shadow-2xl backdrop-blur-xl"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <BellRing className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+              <div>
+                <div className="text-xs font-bold text-white">{phasePopup.title}</div>
+                {phasePopup.desc && (
+                  <p className="mt-0.5 text-[11px] text-zinc-300">{phasePopup.desc}</p>
+                )}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPhasePopup(null)}
+              aria-label="Dismiss"
+              className="rounded-lg p-1 text-zinc-400 hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Major Event Modal */}
+      {phasePopup && phasePopup.kind === "modal" && (
         <div
           role="dialog"
           aria-modal="true"
