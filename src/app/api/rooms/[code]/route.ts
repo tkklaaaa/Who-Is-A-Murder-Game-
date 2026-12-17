@@ -2,6 +2,7 @@ import os from "os";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
+  deleteRoomByCode,
   getRoomByCode,
   getStorageMode,
   listPlayersByRoomId,
@@ -105,6 +106,28 @@ export async function GET(
     return NextResponse.json(view);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to load room";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+export async function DELETE(
+  request: Request,
+  context: { params: Promise<{ code: string }> }
+) {
+  try {
+    const { code } = await context.params;
+    const hostToken = request.headers.get("x-host-token");
+    const room = await getRoomByCode(code);
+    if (!room) {
+      return NextResponse.json({ error: "Room not found" }, { status: 404 });
+    }
+    if (!hostToken || hostToken !== room.host_token) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    await deleteRoomByCode(code);
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to delete room";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

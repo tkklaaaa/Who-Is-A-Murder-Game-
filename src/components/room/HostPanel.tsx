@@ -37,6 +37,7 @@ interface HostPanelProps {
   onTriggerMidgameKill: () => void;
   onResetScores: () => void;
   onKickPlayer: (playerId: string) => void;
+  onCloseRoom: () => void;
   onUpdateSettings: (patch: {
     location?: string;
     difficulty?: GameDifficulty;
@@ -64,6 +65,7 @@ export function HostPanel({
   onTriggerMidgameKill,
   onResetScores,
   onKickPlayer,
+  onCloseRoom,
   onUpdateSettings,
 }: HostPanelProps) {
   const { t } = useLanguage();
@@ -473,15 +475,26 @@ export function HostPanel({
         )}
 
         {room.status === "REVEAL" && (
-          <button
-            type="button"
-            onClick={() => onSetPhase("LOBBY")}
-            disabled={busyAction}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-white/15"
-          >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t.playAgain}</span>
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => onSetPhase("LOBBY")}
+              disabled={busyAction}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-white/15"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t.playAgain}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onCloseRoom}
+              disabled={busyAction}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-600/20 px-3.5 py-1.5 text-xs font-semibold text-rose-200 transition hover:bg-rose-600/35 disabled:opacity-40"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t.closeRoomBtn}</span>
+            </button>
+          </>
         )}
 
         {room.status !== "REVEAL" && (

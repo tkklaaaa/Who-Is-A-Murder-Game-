@@ -40,7 +40,51 @@ export function getStorageMode(): "supabase" | "memory" {
   return getSupabaseAdmin() ? "supabase" : "memory";
 }
 
+const ROOM_TTL_MS = 24 * 60 * 60 * 1000;
+
+export async function cleanupExpiredRooms(maxAgeMs = ROOM_TTL_MS): Promise<void> {
+  const cutoffIso = new Date(Date.now() - maxAgeMs).toISOString();
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    await sb.from("rooms").delete().lt("created_at", cutoffIso);
+    return;
+  }
+
+  const store = getMemoryStore();
+  const expiredIds = new Set<string>();
+  for (const [code, room] of store.rooms.entries()) {
+    if (room.created_at < cutoffIso) {
+      expiredIds.add(room.id);
+      store.rooms.delete(code);
+    }
+  }
+  if (expiredIds.size > 0) {
+    for (const [pid, player] of store.players.entries()) {
+      if (expiredIds.has(player.room_id)) store.players.delete(pid);
+    }
+  }
+}
+
+export async function deleteRoomByCode(code: string): Promise<void> {
+  const normalized = code.trim().toUpperCase();
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { error } = await sb.from("rooms").delete().eq("code", normalized);
+    if (error) throw new Error(error.message);
+    return;
+  }
+
+  const store = getMemoryStore();
+  const existing = store.rooms.get(normalized);
+  if (!existing) return;
+  store.rooms.delete(normalized);
+  for (const [pid, player] of store.players.entries()) {
+    if (player.room_id === existing.id) store.players.delete(pid);
+  }
+}
+
 export async function createRoom(room: Omit<RoomRecord, "id" | "created_at">): Promise<RoomRecord> {
+  cleanupExpiredRooms().catch(() => {});
   const sb = getSupabaseAdmin();
   if (sb) {
     const { data, error } = await sb.from("rooms").insert(room).select().single();

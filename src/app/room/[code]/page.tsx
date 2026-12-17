@@ -585,6 +585,28 @@ export default function RoomPage() {
     await fetchState();
   }
 
+  async function handleCloseRoom() {
+    if (!hostToken) return;
+    setError(null);
+    setBusyAction(true);
+    try {
+      const res = await fetch(`/api/rooms/${code}`, {
+        method: "DELETE",
+        headers: { "x-host-token": hostToken },
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Failed to close room");
+      }
+      localStorage.removeItem(`host_token_${code}`);
+      localStorage.removeItem(`player_token_${code}`);
+      router.push("/");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error");
+      setBusyAction(false);
+    }
+  }
+
   async function handleSendChat(text: string, recipientName?: string | null) {
     setError(null);
     const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -715,6 +737,7 @@ export default function RoomPage() {
             onTriggerMidgameKill={handleTriggerMidgameKill}
             onResetScores={handleResetScores}
             onKickPlayer={handleKickPlayer}
+            onCloseRoom={handleCloseRoom}
             onUpdateSettings={handleUpdateSettings}
           />
         )}
