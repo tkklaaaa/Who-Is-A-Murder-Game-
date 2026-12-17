@@ -695,10 +695,11 @@ export default function RoomPage() {
           </div>
         )}
 
-        {isHost && (
+        {(isHost || room.status === "LOBBY") && (
           <HostPanel
             room={room}
             roomUrl={roomUrl}
+            isHost={isHost}
             busyAction={busyAction}
             locationDraft={locationDraft}
             setLocationDraft={setLocationDraft}
@@ -713,6 +714,7 @@ export default function RoomPage() {
             onSetPhase={handleSetPhase}
             onTriggerMidgameKill={handleTriggerMidgameKill}
             onResetScores={handleResetScores}
+            onKickPlayer={handleKickPlayer}
             onUpdateSettings={handleUpdateSettings}
           />
         )}
@@ -757,6 +759,12 @@ export default function RoomPage() {
                     </span>{" "}
                     {t.midgameKillSub}
                   </p>
+
+                  {isKilledMidgame && (
+                    <div className="mt-2.5 rounded-xl border border-rose-400/30 bg-rose-500/15 px-3.5 py-2 text-xs font-medium text-rose-100">
+                      {t.silencedSelfNotice}
+                    </div>
+                  )}
 
                   {room.midgame_kill.last_words ? (
                     <div className="mt-3 rounded-2xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
@@ -804,11 +812,7 @@ export default function RoomPage() {
                       ? room.status === "VOTING"
                         ? t.openVoting
                         : t.statuses.REVEAL
-                      : lang === "en"
-                      ? "Review Clues"
-                      : lang === "zh"
-                      ? "查看线索"
-                      : "ดูเบาะแส"}
+                      : t.reviewCluesBtn}
                   </button>
                 </div>
               )}

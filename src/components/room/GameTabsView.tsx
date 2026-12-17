@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BookOpen,
+  ChevronDown,
   Eye,
   EyeOff,
   FileText,
@@ -403,161 +404,69 @@ export function GameTabsView({
             )}
           </section>
 
-          {/* 3. Private Dossier Cards (Each Independently Toggleable) */}
-          <section className="space-y-3 rounded-3xl border border-indigo-400/20 bg-zinc-900/60 p-5 backdrop-blur-xl">
-            <h2 className="text-sm font-bold tracking-wide text-indigo-300 uppercase">
+          {/* 3. Private Dossier Collapsible Accordion */}
+          <section className="space-y-2 rounded-3xl border border-indigo-400/20 bg-zinc-900/60 p-4 backdrop-blur-xl">
+            <h2 className="px-1 text-xs font-bold tracking-wide text-indigo-300 uppercase">
               {t.yourPrivateClue}
             </h2>
 
-            {me.dossier?.secret_personality && (
-              <div className="rounded-2xl border border-rose-400/20 bg-rose-950/15 p-4">
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <div className="text-[11px] font-semibold text-rose-300 uppercase">
-                    {t.secretPersonalityLabel}
-                  </div>
+            {(
+              [
+                me.dossier?.secret_personality
+                  ? {
+                      key: "secretPersonality" as const,
+                      label: t.secretPersonalityLabel,
+                      content: me.dossier.secret_personality,
+                      tone: "border-rose-400/25 bg-rose-950/15 text-rose-300",
+                    }
+                  : null,
+                me.dossier?.initial_testimony
+                  ? {
+                      key: "initialTestimony" as const,
+                      label: t.initialTestimonyLabel,
+                      content: me.dossier.initial_testimony,
+                      tone: "border-white/10 bg-black/40 text-zinc-300",
+                    }
+                  : null,
+                {
+                  key: "lateTestimony" as const,
+                  label: t.lateTestimonyLabel,
+                  content: me.dossier?.late_testimony || me.private_clue || t.noPrivateClueYet,
+                  tone: "border-indigo-400/25 bg-indigo-950/20 text-indigo-300",
+                },
+                me.dossier?.optional_secret
+                  ? {
+                      key: "optionalSecret" as const,
+                      label: t.optionalSecretLabel,
+                      content: me.dossier.optional_secret,
+                      tone: "border-amber-400/25 bg-amber-950/15 text-amber-300",
+                    }
+                  : null,
+              ].filter((x): x is NonNullable<typeof x> => Boolean(x))
+            ).map((item) => {
+              const isOpen = openCards[item.key];
+              return (
+                <div key={item.key} className={`overflow-hidden rounded-2xl border ${item.tone}`}>
                   <button
                     type="button"
-                    onClick={() => toggleCard("secretPersonality")}
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-zinc-200 hover:bg-white/10"
+                    aria-expanded={isOpen}
+                    onClick={() => toggleCard(item.key)}
+                    className="flex min-h-[44px] w-full items-center justify-between gap-2 px-4 py-3 text-left text-xs font-semibold uppercase transition hover:bg-white/5"
                   >
-                    {openCards.secretPersonality ? (
-                      <>
-                        <EyeOff className="h-3 w-3" /> {t.hideScreen}
-                      </>
-                    ) : (
-                      <>
-                        <Eye className="h-3 w-3" /> {t.tapToReveal}
-                      </>
-                    )}
+                    <span>{item.label}</span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`}
+                      aria-hidden="true"
+                    />
                   </button>
-                </div>
-                {openCards.secretPersonality ? (
-                  <p className="text-sm leading-relaxed text-zinc-100">
-                    {me.dossier.secret_personality}
-                  </p>
-                ) : (
-                  <div
-                    onClick={() => toggleCard("secretPersonality")}
-                    className="cursor-pointer rounded-xl border border-dashed border-rose-400/25 bg-black/30 py-4 text-center text-xs text-zinc-400 hover:border-rose-400/50"
-                  >
-                    {t.tapToReveal}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {me.dossier?.initial_testimony && (
-              <div className="rounded-2xl border border-white/10 bg-black/40 p-4">
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <div className="text-[11px] font-semibold text-zinc-300 uppercase">
-                    {t.initialTestimonyLabel}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => toggleCard("initialTestimony")}
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-zinc-200 hover:bg-white/10"
-                  >
-                    {openCards.initialTestimony ? (
-                      <>
-                        <EyeOff className="h-3 w-3" /> {t.hideScreen}
-                      </>
-                    ) : (
-                      <>
-                        <Eye className="h-3 w-3" /> {t.tapToReveal}
-                      </>
-                    )}
-                  </button>
-                </div>
-                {openCards.initialTestimony ? (
-                  <p className="text-sm leading-relaxed text-zinc-100">
-                    {me.dossier.initial_testimony}
-                  </p>
-                ) : (
-                  <div
-                    onClick={() => toggleCard("initialTestimony")}
-                    className="cursor-pointer rounded-xl border border-dashed border-white/15 bg-black/30 py-4 text-center text-xs text-zinc-400 hover:border-white/30"
-                  >
-                    {t.tapToReveal}
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="rounded-2xl border border-indigo-400/25 bg-indigo-950/20 p-4">
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <div className="text-[11px] font-semibold text-indigo-300 uppercase">
-                  {t.lateTestimonyLabel}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => toggleCard("lateTestimony")}
-                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-zinc-200 hover:bg-white/10"
-                >
-                  {openCards.lateTestimony ? (
-                    <>
-                      <EyeOff className="h-3 w-3" /> {t.hideScreen}
-                    </>
-                  ) : (
-                    <>
-                      <Eye className="h-3 w-3" /> {t.tapToReveal}
-                    </>
+                  {isOpen && (
+                    <div className="border-t border-white/10 px-4 py-3 text-sm leading-relaxed text-zinc-100">
+                      {item.content}
+                    </div>
                   )}
-                </button>
-              </div>
-              {openCards.lateTestimony ? (
-                me.dossier?.late_testimony || me.private_clue ? (
-                  <p className="text-sm leading-relaxed text-zinc-100">
-                    {me.dossier?.late_testimony || me.private_clue}
-                  </p>
-                ) : (
-                  <p className="text-sm text-zinc-400">{t.noPrivateClueYet}</p>
-                )
-              ) : (
-                <div
-                  onClick={() => toggleCard("lateTestimony")}
-                  className="cursor-pointer rounded-xl border border-dashed border-indigo-400/25 bg-black/30 py-4 text-center text-xs text-zinc-400 hover:border-indigo-400/50"
-                >
-                  {t.tapToReveal}
                 </div>
-              )}
-            </div>
-
-            {me.dossier?.optional_secret && (
-              <div className="rounded-2xl border border-amber-400/25 bg-amber-950/15 p-4">
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <div className="text-[11px] font-semibold text-amber-300 uppercase">
-                    {t.optionalSecretLabel}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => toggleCard("optionalSecret")}
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-zinc-200 hover:bg-white/10"
-                  >
-                    {openCards.optionalSecret ? (
-                      <>
-                        <EyeOff className="h-3 w-3" /> {t.hideScreen}
-                      </>
-                    ) : (
-                      <>
-                        <Eye className="h-3 w-3" /> {t.tapToReveal}
-                      </>
-                    )}
-                  </button>
-                </div>
-                {openCards.optionalSecret ? (
-                  <p className="text-sm leading-relaxed text-amber-100">
-                    {me.dossier.optional_secret}
-                  </p>
-                ) : (
-                  <div
-                    onClick={() => toggleCard("optionalSecret")}
-                    className="cursor-pointer rounded-xl border border-dashed border-amber-400/25 bg-black/30 py-4 text-center text-xs text-zinc-400 hover:border-amber-400/50"
-                  >
-                    {t.tapToReveal}
-                  </div>
-                )}
-              </div>
-            )}
+              );
+            })}
           </section>
           </>
           )}
@@ -599,7 +508,7 @@ export function GameTabsView({
                       )}
                       {isSilenced && (
                         <span className="ml-1.5 rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-rose-300">
-                          Silenced
+                          {t.silencedBadge}
                         </span>
                       )}
                       <div className="mt-0.5 text-[11px] text-zinc-400">{p.role}</div>

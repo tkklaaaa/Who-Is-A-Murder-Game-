@@ -107,7 +107,7 @@ export function VotingSection({ room, me, onVote }: VotingSectionProps) {
                   </span>
                 ) : isKilled ? (
                   <span className="inline-flex items-center gap-1 rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] text-rose-300">
-                    <Skull className="h-3 w-3" /> {t.killedTag}
+                    <Skull className="h-3 w-3" aria-hidden="true" /> {t.silencedBadge}
                   </span>
                 ) : (
                   p.has_voted && (

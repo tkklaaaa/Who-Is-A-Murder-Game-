@@ -21,6 +21,7 @@ import type { GameDifficulty, GameStatus, GameTone, PublicRoomView } from "@/lib
 interface HostPanelProps {
   room: PublicRoomView;
   roomUrl: string;
+  isHost: boolean;
   busyAction: boolean;
   locationDraft: string;
   setLocationDraft: (v: string) => void;
@@ -35,6 +36,7 @@ interface HostPanelProps {
   onSetPhase: (status: GameStatus, forceReveal?: boolean) => void;
   onTriggerMidgameKill: () => void;
   onResetScores: () => void;
+  onKickPlayer: (playerId: string) => void;
   onUpdateSettings: (patch: {
     location?: string;
     difficulty?: GameDifficulty;
@@ -46,6 +48,7 @@ interface HostPanelProps {
 export function HostPanel({
   room,
   roomUrl,
+  isHost,
   busyAction,
   locationDraft,
   setLocationDraft,
@@ -60,16 +63,18 @@ export function HostPanel({
   onSetPhase,
   onTriggerMidgameKill,
   onResetScores,
+  onKickPlayer,
   onUpdateSettings,
 }: HostPanelProps) {
-  const { t, lang } = useLanguage();
+  const { t } = useLanguage();
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
+  const [showKickList, setShowKickList] = useState(false);
 
-  const closeLabel = lang === "en" ? "Close" : lang === "zh" ? "关闭" : "ปิด";
-  const hostMenuLabel = lang === "en" ? "Host menu" : lang === "zh" ? "房主菜单" : "เมนู Host";
+  const closeLabel = t.closeLabel;
+  const hostMenuLabel = t.hostMenuLabel;
 
   function handleCopyLink() {
     if (!roomUrl) return;
@@ -122,27 +127,31 @@ export function HostPanel({
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() => setShowSettings(true)}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-white/10"
-            >
-              <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t.roomSettingsTitle}</span>
-            </button>
+            {isHost && (
+              <button
+                type="button"
+                onClick={() => setShowSettings(true)}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-white/10"
+              >
+                <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t.roomSettingsTitle}</span>
+              </button>
+            )}
           </div>
 
-          <button
-            type="button"
-            onClick={onStartGame}
-            disabled={busyAction || room.players.length < 3}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-600 to-rose-500 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-rose-600/20 transition hover:brightness-110 disabled:opacity-40"
-          >
-            <Play className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>
-              {busyAction ? t.startingGame : `${t.startGame} (${room.players.length}/3+)`}
-            </span>
-          </button>
+          {isHost && (
+            <button
+              type="button"
+              onClick={onStartGame}
+              disabled={busyAction || room.players.length < 3}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-600 to-rose-500 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-rose-600/20 transition hover:brightness-110 disabled:opacity-40"
+            >
+              <Play className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {busyAction ? t.startingGame : `${t.startGame} (${room.players.length}/3+)`}
+              </span>
+            </button>
+          )}
         </section>
 
         {/* Settings Sheet / Modal */}
@@ -399,6 +408,8 @@ export function HostPanel({
     );
   }
 
+  if (!isHost) return null;
+
   // In-game 1-line Host Bar
   const canMidgameKill =
     (room.status === "PRIVATE_CLUES" ||
@@ -539,6 +550,52 @@ export function HostPanel({
                   >
                     {t.forceRevealBtn}
                   </button>
+                )}
+
+                {room.players.some((p) => p.score > 0) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onResetScores();
+                      setShowMenu(false);
+                    }}
+                    disabled={busyAction}
+                    className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-zinc-200 hover:bg-white/10"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t.resetScoresBtn}
+                  </button>
+                )}
+
+                {room.players.length > 0 && (
+                  <div className="border-t border-white/10 pt-1 mt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowKickList((v) => !v)}
+                      className="flex min-h-[44px] w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium text-zinc-300 hover:bg-white/10"
+                    >
+                      <span>{t.kickPlayerLabel}</span>
+                      <span>{showKickList ? "−" : "+"}</span>
+                    </button>
+                    {showKickList && (
+                      <div className="max-h-36 space-y-1 overflow-y-auto px-1 pb-1">
+                        {room.players.map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => {
+                              onKickPlayer(p.id);
+                              setShowMenu(false);
+                            }}
+                            className="flex min-h-[36px] w-full items-center justify-between rounded-lg px-2.5 py-1 text-left text-[11px] text-rose-300 hover:bg-rose-500/15"
+                          >
+                            <span className="truncate">{p.name}</span>
+                            <span>{t.kickPlayerLabel}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
             )}
