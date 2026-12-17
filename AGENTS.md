@@ -42,3 +42,17 @@ The Supabase `rooms` table has a fixed schema (`supabase/schema.sql`) with `publ
 3. **Light Mode (`html.light`)**: Any new dark modal/card classes must have matching `html.light` overrides in `src/app/globals.css`.
 4. **Always run `npx tsc --noEmit`** before committing/pushing to Vercel.
 
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs are tracked as local markdown files under `.scratch/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Uses the default five canonical triage labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Uses a single-context layout (`GLOSSARY.md` + `docs/adr/` at the repo root). See `docs/agents/domain.md`.
