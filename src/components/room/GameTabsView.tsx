@@ -46,7 +46,7 @@ export function GameTabsView({
 }: GameTabsViewProps) {
   const { t, lang } = useLanguage();
   const [secretsVisible, setSecretsVisible] = useState(false);
-  const [revealRole, setRevealRole] = useState(true);
+  const [revealRole, setRevealRole] = useState(false);
   const [openCards, setOpenCards] = useState({
     secretPersonality: true,
     initialTestimony: true,

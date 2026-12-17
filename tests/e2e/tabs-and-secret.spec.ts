@@ -24,6 +24,10 @@ test.describe("4-tab navigation & Secret privacy", () => {
     await expect(masterToggle).toHaveAttribute("aria-pressed", "false");
     await masterToggle.click();
     await expect(masterToggle).toHaveAttribute("aria-pressed", "true");
+
+    // Role stays masked even after unlocking folder until explicitly tapped
+    await expect(page.getByText(/คุณคือ ผู้บริสุทธิ์|You are Innocent|你是无辜者/)).toBeHidden();
+    await page.getByRole("button", { name: /แตะเพื่อเปิดดู|Tap to Reveal|点击查看/ }).click();
     await expect(page.getByText(/คุณคือ ผู้บริสุทธิ์|You are Innocent|你是无辜者/)).toBeVisible();
   });
 });
